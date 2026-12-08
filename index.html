@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="de-AT">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#102a21">
+    <meta name="color-scheme" content="light">
+    <title>Jungle Rush – Das Einmaleins-Abenteuer</title>
+    <link rel="icon" href="assets/stone-gem.png">
+    <link rel="preload" href="assets/background.png" as="image">
+    <link rel="preload" href="assets/green-glow-panel.png" as="image">
+    <link rel="preload" href="fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <div class="scenery" aria-hidden="true">
+      <img class="canopy canopy-left" src="assets/left-top.png" alt="">
+      <img class="canopy canopy-right" src="assets/right-top.png" alt="">
+      <img class="crystals crystals-left" src="assets/stone-gem.png" alt="">
+      <img class="crystals crystals-right" src="assets/stone-gem.png" alt="">
+      <img class="ground ground-left" src="assets/side-to-wall-left.png" alt="">
+      <img class="ground ground-right" src="assets/side-to-wall-right.png" alt="">
+    </div>
+    <div id="app"></div>
+    <div id="effects" aria-hidden="true"></div>
+    <script type="module" src="src/app.js"></script>
+  </body>
+</html>
