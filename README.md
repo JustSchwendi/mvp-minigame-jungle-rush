@@ -2,6 +2,8 @@
 
 **Das Einmaleins-Abenteuer** ist ein Browser-Minispiel für die 2. bis 4. Schulstufe der österreichischen Volksschule. Kinder entdecken das kleine Einmaleins mit Professor Dachs, üben einzelne Reihen und sammeln Punkte, Combos und Edelsteine. Das Spiel ist für Touch optimiert und lässt sich auch mit der Maus bedienen.
 
+Jungle Rush ist ein vorab veröffentlichtes Minispiel aus einem größeren Open-Source-Projekt für Mathematikübungen. Die Veröffentlichung des Gesamtprojekts folgt.
+
 ![Startbildschirm von Jungle Rush mit Professor Dachs und den vier Spielmodi](docs/jungle-rush-home.webp)
 
 ## Schnellstart
@@ -46,7 +48,11 @@ Jungle Rush läuft als eigenständiges MVP mit HTML, CSS, JavaScript und einem k
 
 Für eine spätere Kopfknacker-Integration stellt das Spiel einen optionalen Adapter über `window.jungleLeaderboard` und das Ereignis `jungle:leaderboard-result` bereit. Der [Leaderboard-Code](src/leaderboard.js) definiert die Datenformate. Der Vergleich mit anderen Spielenden und die Ansicht für Eltern und Lehrkräfte erhalten ihre Daten über diesen Adapter.
 
-Grafiken und Effekte kommen aus `assets/` und `sounds/`. Die Lizenz der mitgelieferten Schrift liegt in [fonts/Fredoka-OFL.txt](fonts/Fredoka-OFL.txt).
+## Herkunft der Grafiken und Sounds
+
+Die Spielgrafiken und ein Teil der Sounddateien wurden mit einem kostenpflichtigen ChatGPT-Account erstellt. Weitere Soundeffekte stammen aus den kostenlosen Sound-Downloads von ElevenLabs. Dazu kommen lokal erzeugte Musik und Effekte.
+
+Die Lizenz der mitgelieferten Schrift Fredoka liegt in [fonts/Fredoka-OFL.txt](fonts/Fredoka-OFL.txt).
 
 ## Tests
 
