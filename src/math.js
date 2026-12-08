@@ -7,6 +7,14 @@ export const PROFILES = {
   4: { rows: FACTORS, guided: 0, masteryTasks: 12 },
 };
 
+export const TASK_TYPES = {
+  product: { label: 'Kleines Einmaleins', example: 'z. B. 4 × 7' },
+  scale10: { label: 'Zehneraufgaben', example: 'z. B. 4 × 70 oder 20 × 30' },
+  scale100: { label: 'Hunderteraufgaben', example: 'z. B. 4 × 700 oder 400 × 7' },
+};
+export const gradeTaskTypes = grade => grade === 4 ? ['product', 'scale10', 'scale100'] : grade === 3 ? ['product', 'scale10'] : ['product'];
+export const selectedTaskType = (grade, type) => gradeTaskTypes(grade).includes(type) ? type : gradeTaskTypes(grade).at(-1);
+
 export function seededRandom(seed) {
   let state = seed >>> 0;
   return () => {
@@ -42,7 +50,8 @@ function numbers(a, b, answer, kind, delta, errors, random) {
   return shuffle([answer, ...distractors], random);
 }
 
-export function makeTask({ a, b, kind = 'product', format = 'choices', errors = {} }, random) {
+export function makeTask({ a, b, kind = 'product', format = 'choices', errors = {}, grade = 4, expert = false, operands }, random) {
+  const scale = kind === 'scale10' ? 10 : kind === 'scale100' ? 100 : 1;
   const total = a * b;
   let question = `${product(a, b)} = ?`;
   let answer = total;
@@ -50,8 +59,50 @@ export function makeTask({ a, b, kind = 'product', format = 'choices', errors = 
   let solution = `${product(a, b)} = ${total}`;
   let options;
   let delta = 0;
+  let presented = kind === 'swap' ? [b, a] : [a, b];
+  let transferHint = '';
   if ((kind === 'swap' || kind === 'match') && a === b) kind = 'product';
   switch (kind) {
+    case 'scale10':
+    case 'scale100': {
+      const max = grade === 3 ? 1000 : 10000;
+      let candidates;
+      if (expert) {
+        const digit = 1 + Math.floor(random() * 9);
+        const twoDigit = Math.min(b, 9) * 10 + digit;
+        candidates = kind === 'scale100'
+          ? [[a * 100, twoDigit], [twoDigit, a * 100], [a * 10, twoDigit], [twoDigit, a * 10]]
+          : [[a * 10, twoDigit], [twoDigit, a * 10], [a, twoDigit], [twoDigit, a]];
+      } else {
+        candidates = kind === 'scale100'
+          ? [[a, b * 100], [a * 100, b], [a * 10, b * 10]]
+          : [[a, b * 10], [a * 10, b], [a * 10, b * 10]];
+      }
+      candidates = candidates.filter(([first, second]) => first * second <= max);
+      // A three-digit factor can leave no room for a two-digit factor; use a tenfold factor instead.
+      if (!candidates.length) candidates = [[a, Math.min(b, 9) * 10 + 1]];
+      presented = operands ?? pick(candidates, random);
+      const [first, second] = presented;
+      answer = first * second;
+      question = `${product(first, second)} = ?`;
+      instruction = expert ? 'Zerlege die Zahl in Zehner und Einer.' : 'Nutze die Einmaleinsaufgabe.';
+      if (expert) {
+        const split = first >= 10 && first % 10 ? first : second;
+        const other = split === first ? second : first;
+        const tens = Math.floor(split / 10) * 10;
+        const ones = split % 10;
+        transferHint = `Zerlege ${split} in ${tens} und ${ones}. Rechne ${other} × ${tens} und ${other} × ${ones}.`;
+        solution = `${other} × ${tens} + ${other} × ${ones} = ${other * tens} + ${other * ones} = ${answer}`;
+      } else {
+        const multiplier = answer / total;
+        transferHint = `Rechne zuerst ${product(a, b)}. Das Ergebnis wird dann ${multiplier}-mal so groß.`;
+        solution = `${product(a, b)} = ${total}, also ${product(first, second)} = ${answer}`;
+      }
+      const step = Math.max(1, Math.min(first, second));
+      const choices = [answer, answer + step, answer - step, answer + 10 * step, answer - 10 * step, answer + 1, answer - 1, answer + 2, answer - 2];
+      options = format === 'keypad' ? null : shuffle([...new Set(choices)].filter(value => value > 0 && value <= max).slice(0, 4), random);
+      break;
+    }
     case 'factor':
       question = `${a} × ? = ${total}`;
       instruction = 'Welche Zahl fehlt?';
@@ -99,11 +150,10 @@ export function makeTask({ a, b, kind = 'product', format = 'choices', errors = 
       break;
   }
   const key = factKey(a, b);
-  const presented = kind === 'swap' ? [b, a] : [a, b];
   return {
-    a, b, kind, total, delta, answer, question, instruction, solution,
+    a, b, kind, total, delta, answer, question, instruction, solution, transferHint, expert,
     key, presented, skill: 'einmaleins', goal: kind, version: VERSION,
-    statsKey: kind === 'product' ? key : `${key}:${kind}`,
+    statsKey: kind === 'product' ? key : `${key}:${kind}${expert && kind.startsWith('scale') ? ':expert' : ''}`,
     options: options ?? (format === 'keypad' ? null : numbers(a, b, answer, kind, delta, errors, random)),
   };
 }
@@ -112,6 +162,9 @@ export function explain(task, stage) {
   const { a, b, total, kind, delta, solution } = task;
   const groups = a === 1 ? `1 Gruppe mit ${b}` : `${a} Gruppen mit je ${b}`;
   const add = Array(a).fill(b).join(' + ');
+  if (kind === 'scale10' || kind === 'scale100') {
+    return stage === 1 ? task.transferHint : solution;
+  }
   if (kind === 'chain') {
     return stage === 1 ? `Rechne zuerst ${product(a, b)}. Dann ${delta < 0 ? 'zieh' : 'zähl'} ${Math.abs(delta)} ${delta < 0 ? 'ab' : 'dazu'}.` : solution;
   }

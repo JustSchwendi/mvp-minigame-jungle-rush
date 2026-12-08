@@ -348,6 +348,10 @@ body[data-screen="game"] .scenery { filter: brightness(.83); }
 }
 .chip[aria-pressed="true"] { border-color: #285d34; background: linear-gradient(#528a44, #306844); color: #fffbe3; box-shadow: inset 0 1px #a5cd6d, 0 2px #234d36; }
 .chip:active { transform: translateY(2px); }
+.row-chips { display: grid; grid-template-columns: repeat(7, minmax(44px, 1fr)); max-width: 490px; }
+.row-chips .button { grid-column: span 2; min-width: 0; }
+@media (max-width: 420px) { .row-chips { grid-template-columns: repeat(5, minmax(44px, 1fr)); } }
+
 .selection, .inline-toggle { display: block; margin-top: 9px; font-size: 15px; font-weight: 520; }
 input[type="checkbox"], input[type="range"] { accent-color: #42752e; }
 .inline-toggle { display: flex; align-items: center; gap: 6px; cursor: pointer; }
@@ -949,3 +953,26 @@ body[data-mode="learn"] .combo, body[data-mode="learn"] .multiplier-pill { visib
   .impact-scene-light, .impact-praise { display: none; }
   .feedback.marquee-feedback { opacity: 1; }
 }
+
+.player-form { display: grid; gap: 12px; }
+.player-form input, .teacher-search input, .teacher-filters select { width: 100%; min-height: 44px; border: 1px solid #b98653; border-radius: 9px; background: #fff8df; color: #4d3218; padding: 8px 10px; font: inherit; }
+.player-error:empty { display: none; }
+.teacher-card { display: grid; gap: 16px; }
+.teacher-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.teacher-filters label, .teacher-search { display: grid; gap: 5px; font-weight: 650; }
+.teacher-filters .inline-toggle { display: flex; align-self: end; min-height: 44px; }
+.teacher-players { display: flex; flex-wrap: wrap; gap: 8px; max-height: 200px; overflow: auto; }
+.teacher-players label { display: inline-flex; align-items: center; gap: 5px; border: 1px solid #c69658; border-radius: 10px; padding: 8px 12px; background: #fff2cc; }
+.teacher-players input { width: 20px; height: 20px; }
+.teacher-selection { font-weight: 650; }
+.teacher-card [data-teacher-results] { overflow-x: auto; }
+
+.teacher-rows legend { margin-bottom: 7px; color: #5a351b; font-weight: 650; }
+
+.teacher-sort { border: 0; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; text-align: inherit; padding: 5px 2px; }
+.teacher-sort:hover, .teacher-sort:focus-visible { text-decoration: underline; }
+.teacher-table { min-width: 760px; }
+.teacher-manage { white-space: nowrap; }
+.teacher-manage button { border: 1px solid #bc8e54; border-radius: 7px; background: #fff2cc; color: #4d3218; padding: 6px 9px; margin: 3px; cursor: pointer; font: inherit; font-size: .85em; }
+
+.teacher-manage .teacher-gear { min-width: 44px; min-height: 44px; font-size: 1.3em; }

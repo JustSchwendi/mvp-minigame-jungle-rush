@@ -413,6 +413,7 @@ try {
       page.on('pageerror', error => errors.push(error.message));
       page.on('response', response => { if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`); });
       await page.addInitScript(() => {
+        window.jungleIdentity = { enabled: false };
         const getRandomValues = crypto.getRandomValues.bind(crypto);
         crypto.getRandomValues = (buffer) => {
           if (buffer instanceof Uint32Array && buffer.length === 1) {

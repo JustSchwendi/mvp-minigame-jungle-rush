@@ -2,9 +2,9 @@ export const LEADERBOARD_VERSION = 1;
 export const METRICS = ['points', 'correct', 'fastest'];
 const better = (metric, value, previous) => metric === 'fastest' ? value < previous : value > previous;
 
-export function scoreCategory({ mode, grade, rows, seconds, challenge, input, reviewOnly }) {
+export function scoreCategory({ mode, grade, rows, seconds, challenge, input, reviewOnly, taskType, expert }) {
   const pace = challenge ? 'challenge-v1' : String(seconds * 1000);
-  return `${mode}:${grade}:${[...rows].sort((a, b) => a - b).join(',')}:${pace}:${input}:${reviewOnly}`;
+  return `${mode}:${grade}:${[...rows].sort((a, b) => a - b).join(',')}:${pace}:${input}:${reviewOnly}${grade >= 3 ? `:type-${taskType ?? 'product'}${expert ? '-expert' : '-varied'}` : ''}`;
 }
 
 export function updateBests(previous = {}, summary) {

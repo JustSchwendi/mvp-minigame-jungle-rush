@@ -286,3 +286,87 @@ test('leaderboard categories and independent records keep award payloads profile
   assert.deepEqual(leaderboardSnapshot(snapshot, false).entries, []);
   assert.deepEqual(leaderboardSnapshot(snapshot, true).entries, [{ alias: '<Fuchs>', points: 900 }]);
 });
+
+
+test('school grades introduce place-value transfer and retain independent progress', () => {
+  for (const grade of [2, 3, 4]) {
+    const { round, profile, pass } = fixture('practice', { grade, rows: [7], input: 'keypad' });
+    const kinds = new Set();
+    while (round.advance()) {
+      const task = round.task;
+      kinds.add(task.kind);
+      if (task.kind.startsWith('scale')) {
+        assert.equal(task.answer, task.presented[0] * task.presented[1]);
+        assert.ok(task.answer <= (grade === 3 ? 1000 : 10000));
+        assert.match(explain(task, 1), /Rechne zuerst/);
+        assert.equal(task.options, null);
+      }
+      pass(500);
+      assert.equal(round.submit(task.id, task.answer).correct, true);
+    }
+    assert.deepEqual([...kinds], [grade === 2 ? 'product' : grade === 3 ? 'scale10' : 'scale100']);
+    const storage = { value: '', setItem(key, value) { this.value = value; }, getItem() { return this.value; } };
+    saveProfile(profile, storage);
+    assert.deepEqual(Object.keys(loadProfile(storage).facts).sort(), Object.keys(profile.facts).sort());
+  }
+  for (const kind of ['scale10', 'scale100']) for (const a of FACTORS) for (const b of FACTORS) {
+    const task = makeTask({ a, b, kind, grade: kind === 'scale10' ? 3 : 4 }, seededRandom(a * 100 + b));
+    assert.equal(task.options.length, 4);
+    assert.equal(new Set(task.options).size, 4);
+    assert.ok(task.options.every(value => value > 0 && value <= (kind === 'scale10' ? 1000 : 10000)));
+    assert.equal(task.options.filter(value => value === task.answer).length, 1);
+  }
+});
+
+
+test('selected task type applies immediately and stays separate in records', () => {
+  for (const [grade, taskType] of [[3, 'product'], [3, 'scale10'], [4, 'product'], [4, 'scale10'], [4, 'scale100']]) {
+    const { round, pass } = fixture('practice', { grade, taskType, input: 'choices' });
+    round.advance();
+    assert.equal(round.task.kind, taskType);
+    assert.equal(round.rules.taskType, taskType);
+    assert.match(round.category, new RegExp(`type-${taskType}-varied$`));
+    pass(500);
+    assert.equal(round.submit(round.task.id, round.task.answer).correct, true);
+  }
+  const invalid = fixture('rush', { grade: 3, taskType: 'scale100' }).round;
+  invalid.advance();
+  assert.equal(invalid.task.kind, 'scale10');
+});
+
+
+test('scaled and expert tasks vary operands, stay in range and explain the actual calculation', () => {
+  for (const [grade, kind, expert] of [[3, 'scale10', false], [4, 'scale10', false], [4, 'scale100', false], [3, 'scale10', true], [4, 'scale100', true]]) {
+    const forms = new Set();
+    const random = seededRandom(12);
+    for (const a of FACTORS) for (const b of FACTORS) for (let i = 0; i < 8; i++) {
+      const task = makeTask({ a, b, kind, grade, expert }, random);
+      const [x, y] = task.presented;
+      assert.equal(task.answer, x * y);
+      assert.ok(task.answer <= (grade === 3 ? 1000 : 10000));
+      assert.equal(new Set(task.options).size, 4);
+      assert.ok(task.options.every(value => value > 0 && value <= (grade === 3 ? 1000 : 10000)));
+      assert.ok(task.solution.includes(String(task.answer)));
+      assert.ok(task.transferHint);
+      if (expert) assert.ok(x % 10 || y % 10);
+      forms.add(x >= 10 && y >= 10 ? 'both' : x >= 10 ? 'left' : 'right');
+    }
+    assert.ok(forms.has('both'));
+    if (!(expert && kind === 'scale100')) {
+      assert.ok(forms.has('left'));
+      assert.ok(forms.has('right'));
+    }
+  }
+});
+
+test('expert progress survives reload and uses a separate leaderboard category', () => {
+  const { round, profile, pass } = fixture('practice', { grade: 3, taskType: 'scale10', expert: true });
+  round.advance();
+  assert.match(round.category, /type-scale10-expert$/);
+  assert.match(round.task.statsKey, /:expert$/);
+  pass(500);
+  round.submit(round.task.id, round.task.answer);
+  const storage = { value: '', setItem(key, value) { this.value = value; }, getItem() { return this.value; } };
+  saveProfile(profile, storage);
+  assert.ok(loadProfile(storage).facts[round.task.statsKey]);
+});

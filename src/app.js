@@ -1,4 +1,6 @@
 import { createAudio } from './audio.js';
+import { getPlayer, setPlayer, identityEnabled, registerPlayer, submitResult, retryResults } from './identity.js';
+import { teacherView, startTeacher, stopTeacher, teacherInput } from './teacher.js';
 import { createImpactEffects } from './impact.js';
 import { loadProfile, saveProfile } from './progress.js';
 import { Round, MEGA_MASTER, challengeBonus, roundRules } from './round.js';
@@ -75,9 +77,10 @@ function render(restartRound = false) {
     case 'result': content = renderResult(round.summary); break;
     case 'rows': content = rowsView(profile); break;
     case 'progress': content = progressView(profile, parents); break;
+    case 'teacher': content = teacherView(); break;
     case 'standings': content = standingsView(boardCategories(), standingsCategory, standingsBoard, standingsFamily, standingsStatus); break;
   }
-  app.innerHTML = header(profile, screen, mode, round) + content;
+  app.innerHTML = header(profile, screen, mode, round, getPlayer()) + content;
   if (screen === 'game') {
     renderTask();
     updateHud();
@@ -148,11 +151,11 @@ function boardCategories() {
     keys.add(scoreCategory(roundRules(mode, { ...settings, ...overrides })));
   }
   return [...keys].flatMap(key => {
-    const [mode, grade, rows, pace, input, review] = key.split(':');
+    const [mode, grade, rows, pace, input, review, scope] = key.split(':');
     if (!MODES[mode] || !['2', '3', '4'].includes(grade) || !/^\d{1,2}(?:,\d{1,2})*$/.test(rows ?? '')) return [];
     const timeLabel = pace === 'challenge-v1' ? 'Zeit-Challenge' : Number(pace) ? `${Number(pace) / 1000} s` : 'Ohne Uhr';
     const inputLabel = ({ keypad: ' · Zahlenfeld', choices: ' · Auswahl', mixed: ' · Beide Eingaben' })[input] ?? '';
-    const label = `${MODES[mode].title} · ${grade}. Klasse · ${timeLabel} · ${rows.replaceAll(',', ', ')}${inputLabel}${review === 'true' ? ' · Wiederholung' : ''}`;
+    const label = `${MODES[mode].title} · ${grade}. Klasse · ${timeLabel} · ${rows.replaceAll(',', ', ')}${inputLabel}${review === 'true' ? ' · Wiederholung' : ''}${Number(grade) >= 3 ? ({ 'type-product': ' · Einmaleins', 'type-scale10': ' · Zehneraufgaben', 'type-scale100': ' · Hunderteraufgaben (bisher)', 'type-product-varied': ' · Einmaleins', 'type-scale10-varied': ' · Zehneraufgaben', 'type-scale100-varied': ' · Hunderteraufgaben', 'type-scale10-expert': ' · Zehneraufgaben · Experte', 'type-scale100-expert': ' · Hunderteraufgaben · Experte', scope2: ' · Transfer (bisher)' })[scope] ?? ' · Früherer Stand' : ''}`;
     return [{ key, label, best: profile.bests[key] ?? updateBests({}, profile.records[key] ?? {}).best }];
   });
 }
@@ -188,6 +191,7 @@ function publishResult(summary) {
   if (!summary?.completed || summary.mode === 'learn' || !summary.correct) return;
   const entry = leaderboardEntry(summary);
   window.dispatchEvent(new CustomEvent('jungle:leaderboard-result', { detail: entry }));
+  if (identityEnabled() && !window.jungleLeaderboard) void submitResult(entry).catch(() => {});
   try {
     Promise.resolve(window.jungleLeaderboard?.submit?.(leaderboardEntry(summary))).catch(() => {});
   } catch { /* The local record is already saved. */ }
@@ -401,7 +405,7 @@ function submit(id, value, source) {
 
 function openDialog(kind) {
   dialog = kind;
-  modal.innerHTML = dialogView(kind === 'paused' ? kind : 'settings', settings);
+  modal.innerHTML = dialogView(['paused', 'name'].includes(kind) ? kind : 'settings', settings);
   if (!modal.open) modal.showModal();
 }
 
@@ -431,6 +435,7 @@ function resume() {
 
 function navigate(next) {
   if (screen === 'standings') stopStandings();
+  if (screen === 'teacher') stopTeacher();
   clearEffects();
   audio.tap();
   screen = next;
@@ -463,7 +468,8 @@ function activate(button) {
       reviewOnly = false;
       navigate('setup');
       break;
-    case 'grade': settings.grade = Number(value); render(); flushProfile(); break;
+    case 'grade': settings.grade = Number(value); settings.taskType = 'auto'; render(); flushProfile(); break;
+    case 'task-type': settings.taskType = value; render(); flushProfile(); break;
     case 'row': {
       const selected = Number(value);
       settings.rows = settings.rows.includes(selected) ? settings.rows.filter(row => row !== selected) : [...settings.rows, selected];
@@ -488,6 +494,12 @@ function activate(button) {
     case 'again': start(); break;
     case 'pause': pause(); break;
     case 'resume': resume(); break;
+    case 'restart':
+      round.finish('exit');
+      clearTimeout(advanceTimer);
+      clearTimeout(feedbackTimer);
+      start();
+      break;
     case 'exit':
       round.finish('exit');
       clearInterval(clockTimer);
@@ -513,6 +525,7 @@ function activate(button) {
       standingsFamily = !standingsFamily;
       watchStandings();
       break;
+    case 'teacher': navigate('teacher'); startTeacher(); break;
     case 'rows': navigate('rows'); break;
     case 'review':
     case 'train-row':
@@ -555,7 +568,7 @@ function activate(button) {
           } else submit(Number(value), Number(keypad), button);
         }
       } else {
-        keypad = index === 'clear' ? keypad.slice(0, -1) : keypad.length < 3 ? keypad + index : keypad;
+        keypad = index === 'clear' ? keypad.slice(0, -1) : keypad.length < 5 ? keypad + index : keypad;
         const output = document.querySelector('#typed-answer');
         if (output) output.textContent = keypad || '–';
       }
@@ -566,25 +579,31 @@ function activate(button) {
 
 document.addEventListener('pointerdown', audio.unlock, { capture: true, passive: true });
 document.addEventListener('click', event => {
+  const teacherRow = event.target.closest('button[data-teacher-row], button[data-teacher-sort], button[data-teacher-manage]');
+  if (screen === 'teacher' && teacherRow && teacherInput(teacherRow, render)) return;
   const button = event.target.closest('button[data-action]');
   if (!button || button.disabled) return;
   audio.unlock();
   activate(button);
 });
 document.addEventListener('input', ({ target }) => {
+  if (screen === 'teacher' && target.matches('[data-teacher-search]') && teacherInput(target, render)) return;
   if (!target.matches('input[data-setting]')) return;
   const key = target.dataset.setting;
   settings[key] = target.type === 'checkbox' ? target.checked : Number(target.value);
   document.documentElement.classList.toggle('reduce-motion', settings.reducedMotion);
   updateAudioSettings();
+  flushProfile();
 });
 document.addEventListener('change', ({ target }) => {
+  if (screen === 'teacher' && teacherInput(target, render)) return;
   if (!target.matches('[data-standings-category]')) return;
   standingsCategory = target.value;
   watchStandings();
 });
 modal.addEventListener('cancel', event => {
   event.preventDefault();
+  if (dialog === 'name') return;
   if (dialog === 'paused') resume();
   else if (dialog === 'settings-paused') openDialog('paused');
   else closeDialog();
@@ -609,3 +628,27 @@ window.addEventListener('pageshow', event => {
   else syncAudioScene();
 });
 render();
+
+modal.addEventListener('submit', event => {
+  if (!event.target.matches('[data-player-form]')) return;
+  event.preventDefault();
+  const player = setPlayer(new FormData(event.target).get('name'));
+  if (!player) { event.target.querySelector('.player-error').textContent = 'Bitte gib einen Spielnamen ein.'; return; }
+  closeDialog();
+  render();
+  void registerPlayer(player).catch(() => {});
+});
+
+if (identityEnabled()) {
+  if (!getPlayer()) openDialog('name');
+  else void retryResults().catch(() => {});
+  window.addEventListener('online', () => { void retryResults().catch(() => {}); });
+}
+
+window.addEventListener('jungle:player-renamed', () => {
+  const brand = document.querySelector('.topbar .brand');
+  if (screen === 'home' && brand && getPlayer()) brand.textContent = `Hallo, ${getPlayer().name}!`;
+});
+window.addEventListener('jungle:player-deleted', () => {
+  if (identityEnabled() && dialog !== 'name') openDialog('name');
+});

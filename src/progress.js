@@ -3,7 +3,7 @@ import { updateBests } from './leaderboard.js';
 
 export const STORAGE_KEY = 'jungle-multiplication-rush.v1';
 export const DEFAULT_SETTINGS = {
-  grade: 2, rows: [], seconds: 60, rushChallenge: false, masterChallenge: false, visibleTimer: true, input: 'mixed',
+  grade: 2, taskType: 'auto', expert: false, rows: [], seconds: 60, rushChallenge: false, masterChallenge: false, visibleTimer: true, input: 'mixed',
   sound: true, volume: 0.65, music: true, musicVolume: 0.30, haptics: false, reducedMotion: false,
 };
 export const STATUS = {
@@ -83,13 +83,14 @@ export function loadProfile(storage) {
     const profile = newProfile();
     const settings = { ...profile.settings, ...saved.settings };
     if (![2, 3, 4].includes(settings.grade)) settings.grade = 2;
+    if (!['auto', 'product', 'scale10', 'scale100'].includes(settings.taskType)) settings.taskType = 'auto';
     settings.rows = Array.isArray(settings.rows) ? [...new Set(settings.rows.filter(row => Number.isInteger(row) && row >= 1 && row <= 10))] : [];
     if (![0, 30, 60, 90].includes(settings.seconds)) settings.seconds = 60;
     if (!['mixed', 'choices', 'keypad'].includes(settings.input)) settings.input = 'mixed';
     for (const key of ['volume', 'musicVolume']) {
       if (!Number.isFinite(settings[key]) || settings[key] < 0 || settings[key] > 1) settings[key] = DEFAULT_SETTINGS[key];
     }
-    for (const key of ['rushChallenge', 'masterChallenge', 'visibleTimer', 'sound', 'music', 'haptics', 'reducedMotion']) {
+    for (const key of ['rushChallenge', 'masterChallenge', 'expert', 'visibleTimer', 'sound', 'music', 'haptics', 'reducedMotion']) {
       if (typeof settings[key] !== 'boolean') settings[key] = DEFAULT_SETTINGS[key];
     }
     profile.settings = settings;
@@ -97,7 +98,7 @@ export function loadProfile(storage) {
     profile.history = Array.isArray(saved.history) ? saved.history.filter(item => item && Number.isFinite(item.points)).slice(-40) : [];
     profile.events = Array.isArray(saved.events) ? saved.events.filter(item => typeof item?.type === 'string').slice(-400) : [];
     for (const [key, fact] of Object.entries(saved.facts ?? {})) {
-      if (/^(10|[1-9])×(10|[1-9])(?::(?:factor|divide|judge|swap|match|chain))?$/.test(key) && fact &&
+      if (/^(10|[1-9])×(10|[1-9])(?::(?:factor|divide|judge|swap|match|chain|scale10|scale100)(?::expert)?)?$/.test(key) && fact &&
           Number.isFinite(fact.attempts) && Array.isArray(fact.recent) && Array.isArray(fact.unaidedTimes) && fact.errors && fact.patterns) {
         profile.facts[key] = { ...blankFact(), ...fact };
       }

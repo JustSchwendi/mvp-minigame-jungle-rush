@@ -1,4 +1,4 @@
-import { FACTORS, PROFILES, SERIES, VERSION, factKey, makeTask, seededRandom } from './math.js';
+import { FACTORS, PROFILES, SERIES, VERSION, factKey, makeTask, seededRandom, selectedTaskType } from './math.js';
 import { mastery, recordAnswer, recordHint } from './progress.js';
 import { scoreCategory, updateBests } from './leaderboard.js';
 
@@ -6,6 +6,7 @@ export const MILESTONES = [3, 5, 10, 20];
 export const MEGA_MASTER = 60;
 export const CHALLENGE_START = 30_000;
 export const CHALLENGE_MAX = 60_000;
+const taskStatsKey = (a, b, kind, expert) => `${factKey(a, b)}${kind === 'product' ? '' : `:${kind}${expert && kind.startsWith('scale') ? ':expert' : ''}`}`;
 const REVIEW_WEIGHT = { NOT_STARTED: 1, LEARNING: 3, PRACTICING: 4, FLUENT: 1.8, MASTERED: 0.7, REVIEW_NEEDED: 7 };
 
 export function challengeBonus(correct) {
@@ -25,6 +26,8 @@ export function roundRules(mode, config, reviewOnly = false) {
   const rows = config.rows.length ? config.rows : mode === 'master' || reviewOnly ? FACTORS : PROFILES[config.grade].rows;
   return {
     mode, grade: config.grade, rows: [...rows], seconds: challenge ? CHALLENGE_START / 1000 : mode === 'rush' ? config.seconds : 0,
+    taskType: mode === 'learn' ? 'product' : selectedTaskType(config.grade, config.taskType),
+    expert: mode !== 'learn' && selectedTaskType(config.grade, config.taskType) !== 'product' && Boolean(config.expert),
     challenge, input: ['practice', 'master'].includes(mode) ? config.input : '-', reviewOnly,
   };
 }
@@ -58,7 +61,7 @@ export class Round {
       this.rows.forEach(a => FACTORS.forEach(b => unique.set(factKey(a, b), [a, b])));
     }
     this.pool = [...unique.values()];
-    this.event('session_started', { grade: config.grade, rows: this.rows, duration: this.duration, seed, reviewOnly, challenge: this.challenge, category: this.category });
+    this.event('session_started', { grade: config.grade, rows: this.rows, taskType: this.rules.taskType, expert: this.rules.expert, duration: this.duration, seed, reviewOnly, challenge: this.challenge, category: this.category });
   }
 
   event(type, detail = {}) {
@@ -110,9 +113,9 @@ export class Round {
     const candidates = eligible.filter(([a, b]) => !this.due.has(factKey(a, b)) && (a !== b || !['swap', 'match'].includes(kind)));
     const weighted = (candidates.length ? candidates : eligible).map(pair => {
       const key = factKey(...pair);
-      const fact = this.profile.facts[key];
+      const fact = this.profile.facts[taskStatsKey(...pair, kind, this.rules.expert)];
       const status = mastery(fact);
-      const inverse = mastery(this.profile.facts[factKey(pair[1], pair[0])]);
+      const inverse = mastery(this.profile.facts[taskStatsKey(pair[1], pair[0], kind, this.rules.expert)]);
       let weight = REVIEW_WEIGHT[status];
       if (['FLUENT', 'MASTERED'].includes(status) && this.wallClock() - fact.latest > 7 * 24 * 60 * 60 * 1000) weight *= 1.65;
       if (status === 'NOT_STARTED' && this.seenNew.size >= 3 && this.index % 3 !== 0) weight *= 0.15;
@@ -144,19 +147,21 @@ export class Round {
         : ['product', 'factor', 'divide', 'swap', 'judge', 'match'];
       kind = kinds[(this.index - 1) % kinds.length];
     }
+    if (this.rules.taskType !== 'product') kind = this.rules.taskType;
     const [a, b] = this.chooseFact(kind);
     const key = factKey(a, b);
     const due = this.due.get(key);
     this.due.delete(key);
-    const known = mastery(this.profile.facts[key]);
+    kind = due?.kind ?? kind;
+    const statsKey = taskStatsKey(a, b, kind, this.rules.expert);
+    const known = mastery(this.profile.facts[statsKey]);
     if (known === 'NOT_STARTED') this.seenNew.add(key);
     this.recentKeys = [...this.recentKeys.slice(-1), key];
-    kind = due?.kind ?? kind;
     const format = (this.mode === 'practice' || this.mode === 'master') &&
       (this.config.input === 'keypad' || (this.config.input === 'mixed' && this.index % 3 === 0)) ? 'keypad' : 'choices';
-    const task = makeTask({ a, b, kind, format, errors: this.challenge ? {} : this.profile.facts[key]?.errors }, this.random);
+    const task = makeTask({ a, b, kind, format, grade: this.rules.grade, expert: this.rules.expert, operands: due?.operands, errors: this.challenge ? {} : this.profile.facts[statsKey]?.errors }, this.random);
     const guided = this.mode === 'learn' ||
-      (this.mode === 'practice' && this.index <= this.school.guided && ['NOT_STARTED', 'LEARNING', 'REVIEW_NEEDED'].includes(known));
+      (kind === 'product' && this.mode === 'practice' && this.index <= this.school.guided && ['NOT_STARTED', 'LEARNING', 'REVIEW_NEEDED'].includes(known));
     this.task = { ...task, id: this.index, review: Boolean(due), guided };
     this.hintStage = 0;
     this.tries = new Set();
@@ -189,7 +194,7 @@ export class Round {
     if (this.pausedAt !== null || this.checkTime(elapsed) || this.phase !== 'answering' || this.task.id !== id ||
         this.tries.has(value) || elapsed - this.lastSubmit < 135 || elapsed - this.presentedAt < 110) return null;
     const { task } = this;
-    if (task.options ? !task.options.includes(value) : !Number.isInteger(value) || value < 0 || value > 999) return null;
+    if (task.options ? !task.options.includes(value) : !Number.isInteger(value) || value < 0 || value > 10000) return null;
     const first = this.tries.size === 0;
     const aided = task.guided || this.hintStage > 0;
     const ms = Math.max(0, elapsed - this.presentedAt);
@@ -207,7 +212,7 @@ export class Round {
     if (!correct) {
       this.stats.incorrect++;
       this.stats.combo = 0;
-      if (!this.challenge) this.due.set(task.key, { at: this.index + 3, kind: task.kind });
+      if (!this.challenge) this.due.set(task.key, { at: this.index + 3, kind: task.kind, operands: task.presented });
       return result;
     }
     this.phase = 'resolved';

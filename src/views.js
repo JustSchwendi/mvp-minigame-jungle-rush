@@ -1,4 +1,4 @@
-import { FACTORS, SERIES, explain, factKey } from './math.js';
+import { FACTORS, SERIES, TASK_TYPES, explain, factKey, gradeTaskTypes, selectedTaskType } from './math.js';
 import { STATUS, mastery } from './progress.js';
 import { CHALLENGE_MAX, MEGA_MASTER } from './round.js';
 import { updateBests } from './leaderboard.js';
@@ -23,14 +23,14 @@ const action = (label, name, { icon, color = 'lime', small = false } = {}) =>
 const iconButton = (name, icon, label) =>
   `<button class="icon-button" data-action="${name}" aria-label="${label}" title="${label}">${img(icon)}</button>`;
 
-export function header(profile, screen, mode, round) {
+export function header(profile, screen, mode, round, player) {
   const game = screen === 'game';
   const sound = profile.settings.sound;
   const soundLabel = sound ? 'Ton ausschalten' : 'Ton einschalten';
   return `<header class="topbar">
     <div class="top-left">
       ${game ? iconButton('pause', 'pause', 'Pause') : screen === 'home' ? `<span class="brand-mark">${img('stone-gem')}</span>` : iconButton('home', 'zurueck', 'Zum Start')}
-      ${screen === 'home' ? '<span class="brand">Kopfknacker</span>' : game ? `<span class="brand stage-name">${MODES[mode].title}</span>` : ''}
+      ${screen === 'home' ? `<span class="brand">${player ? `Hallo, ${escape(player.name)}!` : 'Kopfknacker'}</span>` : game ? `<span class="brand stage-name">${MODES[mode].title}</span>` : ''}
     </div>
     <div class="top-right">
       ${game ? `<span class="hud-pill clock" id="clock">${img(round.duration && round.visibleTimer ? 'stoppuhr' : 'zielflagge')}<strong id="clock-value"></strong><small id="clock-bonus"></small></span>` : ''}
@@ -88,9 +88,12 @@ export function setupView(mode, config, reviewOnly) {
     <section class="parchment setup-card" aria-label="Runde einstellen">
       <fieldset><legend>Schulstufe</legend><div class="chips">
         ${chips([2, 3, 4], value => config.grade === value, 'grade', value => `${value}. Klasse`)}
-      </div></fieldset>
-      <fieldset><legend>Welche Reihen?</legend><div class="chips row-chips">
-        ${chips(SERIES, value => config.rows.includes(value), 'row', value => value)}
+      </div><small class="selection">${({ 2: 'Kleines Einmaleins entdecken und üben.', 3: 'Einmaleins und Zehneraufgaben bis 1.000.', 4: 'Einmaleins sowie Zehner- und Hunderteraufgaben bis 10.000.' })[config.grade]} ${mode === 'learn' ? 'Beim Entdecken übst du die Grundlagen mit Blüten.' : ''}</small></fieldset>
+      ${mode !== 'learn' && config.grade > 2 ? `<fieldset><legend>Welche Aufgaben?</legend><div class="chips">
+        ${chips(gradeTaskTypes(config.grade), value => selectedTaskType(config.grade, config.taskType) === value, 'task-type', value => TASK_TYPES[value].label)}
+      </div><small class="selection">${TASK_TYPES[selectedTaskType(config.grade, config.taskType)].example}</small>${selectedTaskType(config.grade, config.taskType) !== 'product' ? `<label class="inline-toggle"><input type="checkbox" data-setting="expert" ${config.expert ? 'checked' : ''}> Experte · z. B. 20 × 35</label>` : ''}</fieldset>` : ''}
+      <fieldset><legend>Welche ${config.grade > 2 && mode !== 'learn' ? 'Einmaleins-Reihen als Grundlage' : 'Reihen'}?</legend><div class="chips row-chips">
+        ${chips(FACTORS, value => config.rows.includes(value), 'row', value => value)}
         ${action('Gemischt', 'rows-mixed', { color: 'paper', small: true })}
       </div>
       <small class="selection">${config.rows.length ? `${[...config.rows].sort((a, b) => a - b).join(', ')} ausgewählt` : reviewOnly || mode === 'master' || config.grade > 2 ? 'Gemischt · alle Reihen' : 'Gemischt · 1er, 2er, 5er und 10er'}</small></fieldset>
@@ -227,7 +230,7 @@ export function standingsView(categories, selected, board, family, source) {
       </table>` : ''}
       <p class="board-status" role="status">${source}</p>
       <button class="button button-paper" data-action="standings-family" aria-expanded="${family}">Für Eltern &amp; Lehrkräfte</button>
-      ${family ? `<section class="live-standings"><h2>Live-Highscores</h2>
+      ${family ? `<section class="live-standings"><h2>Live-Highscores</h2>${action('Lehreransicht öffnen', 'teacher', { color: 'forest' })}
         ${board?.entries.length ? `<table class="standings-table"><thead><tr><th scope="col">Name im Spiel</th><th scope="col">Punkte</th><th scope="col">Richtig</th><th scope="col">Beste Zeit</th></tr></thead>
           <tbody>${board.entries.map(entry => `<tr><th scope="row">${escape(entry.alias)}</th>${metrics.map(key => `<td>${metricValue(key, entry[key])}</td>`).join('')}</tr>`).join('')}</tbody></table>` : `<p>${source === 'Mit Kopfknacker verbunden.' ? 'Für diese Rundenart sind noch keine Ergebnisse sichtbar.' : 'Hier erscheinen die freigegebenen Ergebnisse aus Kopfknacker.'}</p>`}
       </section>` : ''}
@@ -306,8 +309,10 @@ export function progressView(profile, parents) {
 }
 
 export function dialogView(type, config) {
+  if (type === 'name') return `<h2 id="modal-title">Wie heißt du?</h2><form data-player-form class="player-form"><p>Dein Spielname erscheint in den Live-Highscores. Du kannst auch einen Fantasienamen wählen.</p><label for="player-name">Dein Name</label><input id="player-name" name="name" maxlength="30" required autocomplete="off"><p class="player-error" role="alert"></p><button class="button button-lime" type="submit"><span>Los geht’s!</span></button></form>`;
   if (type === 'paused') return `<h2 id="modal-title">Kurze Pause</h2><div class="dialog-actions">
     ${action('Weiterspielen', 'resume', { icon: 'start' })}
+    ${action('Neu starten', 'restart', { color: 'paper' })}
     ${action('Ton & Bewegung', 'settings-paused', { color: 'paper', icon: 'einstellungen' })}
     ${action('Runde beenden', 'exit', { color: 'paper' })}
   </div>`;

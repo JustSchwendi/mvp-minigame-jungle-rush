@@ -1,10 +1,23 @@
 import { createServer } from 'node:http';
-import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { createReadStream, readFileSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { stat, appendFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { extname, join } from 'node:path';
+import { handleApi } from './backend/api.js';
+import { localDatabase } from './backend/local.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
+const dataDirectory = process.env.JUNGLE_DATA_DIR || join(root, '.data');
+const db = localDatabase(dataDirectory);
+const auditLog = entry => appendFile(join(dataDirectory, 'admin_audit.log'), `${JSON.stringify(entry)}\n`, { mode: 0o600 });
+const passwordFile = join(dataDirectory, 'admin-password.txt');
+let adminPassword = process.env.JUNGLE_ADMIN_PASSWORD;
+if (!adminPassword) {
+  try { writeFileSync(passwordFile, randomBytes(24).toString('base64url'), { flag: 'wx', mode: 0o600 }); }
+  catch (error) { if (error.code !== 'EEXIST') throw error; }
+  adminPassword = readFileSync(passwordFile, 'utf8').trim();
+}
 const types = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2',
@@ -13,6 +26,19 @@ const types = {
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
+    if (url.pathname.startsWith('/api/')) {
+      const chunks = [];
+      for await (const chunk of req) {
+        chunks.push(chunk);
+        if (chunks.reduce((sum, item) => sum + item.length, 0) > 4096) { res.writeHead(413).end(); return; }
+      }
+      const headers = new Headers(req.headers);
+      headers.set('cf-connecting-ip', req.socket.remoteAddress || 'local');
+      const response = await handleApi(new Request(url, { method: req.method, headers, ...(['GET', 'HEAD'].includes(req.method) ? {} : { body: Buffer.concat(chunks) }) }), db, adminPassword, auditLog);
+      res.writeHead(response.status, Object.fromEntries(response.headers));
+      res.end(Buffer.from(await response.arrayBuffer()));
+      return;
+    }
     let path = decodeURIComponent(url.pathname);
     if (path === '/') path = '/index.html';
     const allowed = /^\/(?:index\.html|style\.css|(?:src|assets|fonts)\/[\w.-]+|sounds\/[\w.,-]+\.mp3)$/.test(path);
