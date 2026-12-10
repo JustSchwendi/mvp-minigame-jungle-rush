@@ -249,6 +249,11 @@ body[data-screen="game"] .scenery { filter: brightness(.83); }
   position: absolute;
   right: 0;
   top: 31%;
+  /* Breite begrenzen, damit die Sprechblase in allen Sprachen zweizeilig
+     kompakt bleibt (früher erzwang ein <br> im Text die Zeilenumbruchform).
+     34px kompensieren Padding (30) und Rand (4), weil global border-box gilt. */
+  max-width: calc(5.4em + 34px);
+  text-wrap: balance;
   padding: 10px 15px 13px;
   border: 2px solid #ffedbe;
   border-radius: 43% 46% 41% 44%;
