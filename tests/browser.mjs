@@ -103,7 +103,7 @@ const HIT_SOUND = 'ElevenLabs_button_success_Flashing_light.mp3';
 const MISS_SOUND = 'button-fail.mp3';
 const RETRO = 'ElevenLabs_Retro_8-bit_game_start_jingle,_upbeat_and_nostalgic.mp3';
 const FANFARE = 'ElevenLabs_Arcade_victory_fanfare.mp3';
-const RECORD_VOICE = 'neuer-rekord.mp3';
+const WOW_SOUND = 'mission_success.mp3';
 
 const audioEvents = page => page.evaluate(() => window.testAudio);
 const audioCount = async (page, name, event = 'start') =>
@@ -197,7 +197,7 @@ async function pcFlow(page) {
   await page.clock.fastForward(91_000);
   await page.getByRole('heading', { name: 'Neuer Rekord!' }).waitFor();
   const finishCues = (await audioEvents(page)).slice(beforeFinish).filter(item => item.event === 'start');
-  assert.deepEqual(finishCues.map(cue => cue.name), [RETRO, FANFARE, RECORD_VOICE]);
+  assert.deepEqual(finishCues.map(cue => cue.name), [RETRO, FANFARE, WOW_SOUND]);
   assert.equal(finishCues[0].at, finishCues[1].at);
   assert.ok(finishCues[0].gain < finishCues[1].gain * .35);
   assert.ok(Math.abs(finishCues[2].at - finishCues[1].at - 1.27) < .001);
@@ -407,7 +407,7 @@ try {
     if (selectedCases && !selectedCases.includes(name)) continue;
     const browser = await engine.launch();
     try {
-      const page = await browser.newPage({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
+      const page = await browser.newPage({ viewport: { width, height }, hasTouch: touch, isMobile: touch, locale: 'de-AT' });
       page.setDefaultTimeout(5000);
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));

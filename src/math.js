@@ -1,3 +1,5 @@
+import { t } from './i18n.js';
+
 export const VERSION = '1.0.0';
 export const SERIES = [1, 2, 5, 10, 3, 4, 6, 7, 8, 9];
 export const FACTORS = Array.from({ length: 10 }, (_, index) => index + 1);
@@ -8,9 +10,9 @@ export const PROFILES = {
 };
 
 export const TASK_TYPES = {
-  product: { label: 'Kleines Einmaleins', example: 'z. B. 4 × 7' },
-  scale10: { label: 'Zehneraufgaben', example: 'z. B. 4 × 70 oder 20 × 30' },
-  scale100: { label: 'Hunderteraufgaben', example: 'z. B. 4 × 700 oder 400 × 7' },
+  product: { labelKey: 'taskType.product', exampleKey: 'taskType.productExample' },
+  scale10: { labelKey: 'taskType.scale10', exampleKey: 'taskType.scale10Example' },
+  scale100: { labelKey: 'taskType.scale100', exampleKey: 'taskType.scale100Example' },
 };
 export const gradeTaskTypes = grade => grade === 4 ? ['product', 'scale10', 'scale100'] : grade === 3 ? ['product', 'scale10'] : ['product'];
 export const selectedTaskType = (grade, type) => gradeTaskTypes(grade).includes(type) ? type : gradeTaskTypes(grade).at(-1);
@@ -55,7 +57,7 @@ export function makeTask({ a, b, kind = 'product', format = 'choices', errors = 
   const total = a * b;
   let question = `${product(a, b)} = ?`;
   let answer = total;
-  let instruction = 'Wie viel ist das?';
+  let instruction = t('instruction.product');
   let solution = `${product(a, b)} = ${total}`;
   let options;
   let delta = 0;
@@ -85,18 +87,18 @@ export function makeTask({ a, b, kind = 'product', format = 'choices', errors = 
       const [first, second] = presented;
       answer = first * second;
       question = `${product(first, second)} = ?`;
-      instruction = expert ? 'Zerlege die Zahl in Zehner und Einer.' : 'Nutze die Einmaleinsaufgabe.';
+      instruction = t(expert ? 'instruction.scaleExpert' : 'instruction.scale');
       if (expert) {
         const split = first >= 10 && first % 10 ? first : second;
         const other = split === first ? second : first;
         const tens = Math.floor(split / 10) * 10;
         const ones = split % 10;
-        transferHint = `Zerlege ${split} in ${tens} und ${ones}. Rechne ${other} × ${tens} und ${other} × ${ones}.`;
+        transferHint = t('hint.scaleExpert', { split, tens, ones, other });
         solution = `${other} × ${tens} + ${other} × ${ones} = ${other * tens} + ${other * ones} = ${answer}`;
       } else {
         const multiplier = answer / total;
-        transferHint = `Rechne zuerst ${product(a, b)}. Das Ergebnis wird dann ${multiplier}-mal so groß.`;
-        solution = `${product(a, b)} = ${total}, also ${product(first, second)} = ${answer}`;
+        transferHint = t('hint.scale', { product: product(a, b), factor: multiplier });
+        solution = t('solution.scale', { product: product(a, b), total, swapProduct: product(first, second), answer });
       }
       const step = Math.max(1, Math.min(first, second));
       const choices = [answer, answer + step, answer - step, answer + 10 * step, answer - 10 * step, answer + 1, answer - 1, answer + 2, answer - 2];
@@ -105,12 +107,12 @@ export function makeTask({ a, b, kind = 'product', format = 'choices', errors = 
     }
     case 'factor':
       question = `${a} × ? = ${total}`;
-      instruction = 'Welche Zahl fehlt?';
+      instruction = t('instruction.factor');
       answer = b;
       break;
     case 'divide':
       question = `${total} : ${a} = ?`;
-      instruction = 'Wie viel bekommt jede Gruppe?';
+      instruction = t('instruction.divide');
       answer = b;
       solution = `${total} : ${a} = ${b}`;
       break;
@@ -118,34 +120,34 @@ export function makeTask({ a, b, kind = 'product', format = 'choices', errors = 
       const correct = random() >= 0.5;
       const shown = correct ? total : numbers(a, b, total, 'product', 0, {}, random).find(x => x !== total);
       question = `${product(a, b)} = ${shown}`;
-      instruction = 'Stimmt diese Rechnung?';
+      instruction = t('instruction.judge');
       answer = correct ? 'Ja' : 'Nein';
       options = ['Ja', 'Nein'];
       break;
     }
     case 'swap':
       question = product(b, a);
-      instruction = 'Welche Rechnung ist die Tauschaufgabe?';
+      instruction = t('instruction.swap');
       answer = product(a, b);
       options = shuffle([answer, product(b, a), product(a, a), product(b, b)], random);
       solution = `${product(b, a)} = ${answer}`;
       break;
     case 'match': {
-      question = `Ergebnis ${total}`;
-      instruction = 'Welches Paar ergibt zweimal diese Zahl?';
-      const pair = (first, second, third, fourth) => `${product(first, second)} und ${product(third, fourth)}`;
+      question = t('match.resultPrompt', { total });
+      instruction = t('instruction.match');
+      const pair = (first, second, third, fourth) => `${product(first, second)} ${t('match.pairJoin')} ${product(third, fourth)}`;
       const other = (a % 10) + 1;
       const next = (b % 10) + 1;
       answer = pair(a, b, b, a);
       options = shuffle([answer, pair(a, b, other, b), pair(a, next, b, a), pair(other, b, a, next)], random);
-      solution = `${product(a, b)} und ${product(b, a)} ergeben ${total}.`;
+      solution = t('solution.match', { first: product(a, b), second: product(b, a), total });
       break;
     }
     case 'chain':
       delta = total === 100 ? -pick([1, 2, 3], random) : pick([1, 2, 3], random);
       answer = total + delta;
       question = `${product(a, b)} ${delta < 0 ? '−' : '+'} ${Math.abs(delta)} = ?`;
-      instruction = 'Rechne zuerst mal.';
+      instruction = t('instruction.chain');
       solution = `${total} ${delta < 0 ? '−' : '+'} ${Math.abs(delta)} = ${answer}`;
       break;
   }
@@ -160,28 +162,29 @@ export function makeTask({ a, b, kind = 'product', format = 'choices', errors = 
 
 export function explain(task, stage) {
   const { a, b, total, kind, delta, solution } = task;
-  const groups = a === 1 ? `1 Gruppe mit ${b}` : `${a} Gruppen mit je ${b}`;
+  const groups = t('task.flowerGroups', { a, b }, a);
   const add = Array(a).fill(b).join(' + ');
   if (kind === 'scale10' || kind === 'scale100') {
     return stage === 1 ? task.transferHint : solution;
   }
   if (kind === 'chain') {
-    return stage === 1 ? `Rechne zuerst ${product(a, b)}. Dann ${delta < 0 ? 'zieh' : 'zähl'} ${Math.abs(delta)} ${delta < 0 ? 'ab' : 'dazu'}.` : solution;
+    return stage === 1 ? t(delta < 0 ? 'hint.chainMinus' : 'hint.chainPlus', { product: product(a, b), delta: Math.abs(delta) }) : solution;
   }
   if (kind === 'divide' || kind === 'factor') {
-    return stage === 1 ? `Verteile ${total} gleichmäßig auf ${a} Gruppen. Wie viele sind in jeder Gruppe?` : `${product(a, b)} = ${total}. In jeder Gruppe sind ${b}.`;
+    return stage === 1 ? t('hint.divide', { total, groups: a }, a) : t('hint.divideAnswer', { product: product(a, b), total, b });
   }
   if (kind === 'swap' || kind === 'match') {
-    return stage === 1 ? 'Vertausche die beiden Zahlen. Das Ergebnis bleibt gleich.' : solution;
+    return stage === 1 ? t('hint.swap') : solution;
   }
-  if (stage === 1) return `${groups}. ${a > 1 ? add : 'Zähl die Blüten.'}`;
+  if (stage === 1) return `${groups}. ${a > 1 ? add : t('hint.countFlowers')}`;
   if (stage === 2 && ![1, 2, 5, 10].includes(a)) {
     const anchor = a <= 4 ? 2 : a === 9 ? 10 : 5;
     const difference = Math.abs(a - anchor);
     const offset = difference * b;
     const operation = a < anchor ? '−' : '+';
     const steps = difference === 1 ? `${b}` : product(difference, b);
-    return `Starte mit ${product(anchor, b)} = ${anchor * b}. Rechne ${anchor * b} ${operation} ${steps}${difference > 1 ? ` (also ${offset})` : ''}.`;
+    const extra = difference > 1 ? t('hint.anchorExtra', { offset }) : '';
+    return t('hint.anchor', { product: product(anchor, b), result: anchor * b, operation, steps, extra });
   }
   return `${add} = ${total}. ${solution}.`;
 }

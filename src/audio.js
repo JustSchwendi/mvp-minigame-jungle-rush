@@ -6,7 +6,7 @@ const FILES = {
   miss: 'button-fail.mp3',
   retro: 'ElevenLabs_Retro_8-bit_game_start_jingle,_upbeat_and_nostalgic.mp3',
   victory: 'ElevenLabs_Arcade_victory_fanfare.mp3',
-  record: 'neuer-rekord.mp3',
+  record: 'mission_success.mp3',
   mega: 'mission_success.mp3',
 };
 const CUES = {

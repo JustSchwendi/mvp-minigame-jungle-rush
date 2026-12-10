@@ -7,12 +7,12 @@ export const DEFAULT_SETTINGS = {
   sound: true, volume: 0.65, music: true, musicVolume: 0.30, haptics: false, reducedMotion: false,
 };
 export const STATUS = {
-  NOT_STARTED: { label: 'Noch offen', mark: '·', css: 'open' },
-  LEARNING: { label: 'Beim Entdecken', mark: '○', css: 'learning' },
-  PRACTICING: { label: 'Wird sicherer', mark: '◐', css: 'practice' },
-  FLUENT: { label: 'Sicher', mark: '✓', css: 'fluent' },
-  MASTERED: { label: 'Automatisiert', mark: '★', css: 'mastered' },
-  REVIEW_NEEDED: { label: 'Wiederholen', mark: '↻', css: 'review' },
+  NOT_STARTED: { labelKey: 'status.notStarted', mark: '·', css: 'open' },
+  LEARNING: { labelKey: 'status.learning', mark: '○', css: 'learning' },
+  PRACTICING: { labelKey: 'status.practicing', mark: '◐', css: 'practice' },
+  FLUENT: { labelKey: 'status.fluent', mark: '✓', css: 'fluent' },
+  MASTERED: { labelKey: 'status.mastered', mark: '★', css: 'mastered' },
+  REVIEW_NEEDED: { labelKey: 'status.review', mark: '↻', css: 'review' },
 };
 
 const blankFact = () => ({

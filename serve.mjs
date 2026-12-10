@@ -21,7 +21,7 @@ if (!adminPassword) {
 const types = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2',
-  '.mp3': 'audio/mpeg',
+  '.mp3': 'audio/mpeg', '.json': 'application/json; charset=utf-8',
 };
 const server = createServer(async (req, res) => {
   try {
@@ -41,7 +41,7 @@ const server = createServer(async (req, res) => {
     }
     let path = decodeURIComponent(url.pathname);
     if (path === '/') path = '/index.html';
-    const allowed = /^\/(?:index\.html|style\.css|(?:src|assets|fonts)\/[\w.-]+|sounds\/[\w.,-]+\.mp3)$/.test(path);
+    const allowed = /^\/(?:index\.html|style\.css|(?:src|assets|fonts)\/[\w.-]+|sounds\/[\w.,-]+\.mp3|locales\/[a-z]{2}\.json)$/.test(path);
     const type = types[extname(path)];
     if (!allowed || !type || !['GET', 'HEAD'].includes(req.method)) {
       res.writeHead(404).end();

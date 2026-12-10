@@ -1,5 +1,7 @@
 // A Kopfknacker host can set window.jungleIdentity = { enabled: false } before app.js loads,
 // or provide { enabled: false, name, id } and its own window.jungleLeaderboard adapter.
+import { t } from './i18n.js';
+
 const config = window.jungleIdentity ?? {};
 const cookieName = 'jungle_player';
 const normalize = value => String(value ?? '').trim().replace(/\s+/gu, ' ').slice(0, 30);
@@ -53,11 +55,11 @@ export function retryResults() {
   flushing = (async () => {
     const player = getPlayer();
     if (!player) return;
-    if (!await registerPlayer(player)) throw new Error('Spielname konnte nicht registriert werden.');
+    if (!await registerPlayer(player)) throw new Error(t('identity.registerError'));
     for (const item of pending()) {
       if (item.playerId !== player.id) continue;
       const response = await fetch('/api/scores', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item) });
-      if (!response.ok) throw new Error('Das Ergebnis konnte nicht gespeichert werden.');
+      if (!response.ok) throw new Error(t('identity.saveError'));
       savePending(pending().filter(entry => entry.playerId !== item.playerId || entry.round.roundId !== item.round.roundId));
     }
   })().finally(() => { flushing = undefined; });
@@ -71,29 +73,29 @@ export async function submitResult(round) {
 }
 export async function fetchPlayers(query = '') {
   const response = await fetch(`/api/players?q=${encodeURIComponent(query)}`, { cache: 'no-store' });
-  if (!response.ok) throw new Error('Namenssuche nicht erreichbar.');
+  if (!response.ok) throw new Error(t('identity.searchError'));
   return (await response.json()).players;
 }
 export async function fetchScores(category, ids, recentOnly = false) {
   const response = await fetch(`/api/scores?category=${encodeURIComponent(category)}&players=${encodeURIComponent(ids.join(','))}&recent=${recentOnly ? '1' : '0'}`, { cache: 'no-store' });
-  if (!response.ok) throw new Error('Highscores nicht erreichbar.');
+  if (!response.ok) throw new Error(t('identity.scoresError'));
   return (await response.json()).scores;
 }
 
 export async function moderatePlayer(action, playerId, password, name) {
   const response = await fetch('/api/moderate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, playerId, password, name, actorId: getPlayer()?.id }) });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error || 'Änderung fehlgeschlagen.');
+  if (!response.ok) throw new Error(result.error || t('identity.changeError'));
 }
 
 export async function verifyAdmin(password) {
   const response = await fetch('/api/admin-verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password, actorId: getPlayer()?.id }) });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error || 'Kennwortprüfung fehlgeschlagen.');
+  if (!response.ok) throw new Error(result.error || t('identity.passwordError'));
 }
 export async function downloadAudit(password) {
   const response = await fetch('/api/admin-audit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password, actorId: getPlayer()?.id }) });
-  if (!response.ok) { const result = await response.json(); throw new Error(result.error || 'Protokoll nicht verfügbar.'); }
+  if (!response.ok) { const result = await response.json(); throw new Error(result.error || t('identity.auditError')); }
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');

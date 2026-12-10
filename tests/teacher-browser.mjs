@@ -7,7 +7,7 @@ const suffix = String(Date.now()).slice(-6);
 const alice = `Änne ${suffix}`;
 const ben = `Ben ${suffix}`;
 async function child(name) {
-  const context = await browser.newContext({ viewport: { width: 1024, height: 900 } });
+  const context = await browser.newContext({ viewport: { width: 1024, height: 900 }, locale: 'de-AT' });
   contexts.push(context);
   const page = await context.newPage();
   await page.goto(origin);
@@ -71,7 +71,7 @@ try {
   assert.match(await teacher.locator('tbody tr').first().innerText(), /50 %/);
   await teacher.locator('[data-teacher-sort="fastest"]').click();
   assert.equal(await teacher.locator('th[aria-sort]').getAttribute('aria-sort'), 'descending');
-  assert.match(await teacher.locator('[data-teacher-results]').innerText(), /Last Update \(Epoch ms\)/);
+  assert.doesNotMatch(await teacher.locator('[data-teacher-results]').innerText(), /Epoch|Last Update/);
   await teacher.locator('[data-teacher-recent]').check();
   await teacher.getByRole('row', { name: new RegExp(alice) }).waitFor();
   await teacher.locator('[data-teacher-recent]').uncheck();

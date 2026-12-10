@@ -4,6 +4,14 @@
   font-weight: 300 700;
   font-display: swap;
 }
+/* latin-ext für pl/sk/cs/tr/hu/ro/hr/sr/sl (ă â é î ó ú ű ż ł š č ä ö ü …) */
+@font-face {
+  font-family: Fredoka;
+  src: url("fonts/fredoka-latin-ext.woff2") format("woff2");
+  font-weight: 300 700;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
 
 :root {
   font-family: Fredoka, "Trebuchet MS", system-ui, sans-serif;
@@ -128,6 +136,28 @@ body[data-screen="game"] .scenery { filter: brightness(.83); }
 }
 .hud-pill img { width: clamp(24px, 3.8vw, 39px); height: clamp(24px, 3.8vw, 39px); }
 .clock-warm { border-color: #ffc94f; color: #ffe083; }
+/* Sprachauswahl (Flagge + Endonym) im Topbar-Bereich; im Spiel-Header ausgeblendet. */
+.lang-select { display: inline-flex; align-items: center; flex-shrink: 1; min-width: 0; }
+.lang-select select {
+  min-height: 40px;
+  max-width: clamp(56px, 21vw, 190px);
+  padding: 3px 10px;
+  border: 1px solid #e8c68591;
+  border-radius: 999px;
+  background: linear-gradient(#244039, #101f21 85%);
+  box-shadow: 0 3px 7px #06191085, inset 0 2px #fbf3b526;
+  color: #fff0c7;
+  font-family: inherit;
+  font-size: clamp(13px, 2.2vw, 19px);
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lang-select select:focus-visible { outline: 2px solid #ffd76e; outline-offset: 2px; }
+.lang-select option { background: #1c3a2e; color: #fff0c7; font-size: 15px; }
 
 .home {
   display: grid;

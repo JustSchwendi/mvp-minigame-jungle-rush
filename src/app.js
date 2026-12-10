@@ -5,7 +5,8 @@ import { createImpactEffects } from './impact.js';
 import { loadProfile, saveProfile } from './progress.js';
 import { Round, MEGA_MASTER, challengeBonus, roundRules } from './round.js';
 import { leaderboardEntry, leaderboardSnapshot, scoreCategory, updateBests } from './leaderboard.js';
-import { MODES, dialogView, gameView, header, homeView, number, progressView, renderResult, rowsView, setupView, standingsView, taskView } from './views.js';
+import { MODES, dialogView, gameView, header, homeView, modeTitle, number, progressView, renderResult, rowsView, setupView, standingsView, taskView } from './views.js';
+import { t, formatBonus, setLanguage, initI18n } from './i18n.js';
 
 const app = document.querySelector('#app');
 const effects = document.querySelector('#effects');
@@ -34,17 +35,17 @@ let standingsBoard;
 let standingsStatus;
 let unsubscribe;
 let standingsRevision = 0;
-const bonusText = ms => `+${(ms / 1000).toFixed(ms % 1000 ? 2 : 0).replace('.', ',')} s`;
+const bonusText = formatBonus;
 
 const reducedMotion = () => settings.reducedMotion || systemMotion.matches;
 const impact = createImpactEffects(effects, document.querySelector('.scenery'), reducedMotion);
 const STREAK_PRAISE = new Map([
-  [3, ['Starker Start!', 'flamme']],
-  [5, ['Dschungel-Power!', 'blitz']],
-  [10, ['Tempel-Turbo!', 'stone-gem']],
-  [20, ['Fantastisch!', 'drei-sterne']],
+  [3, ['feedback.praise3', 'flamme']],
+  [5, ['feedback.praise5', 'blitz']],
+  [10, ['feedback.praise10', 'stone-gem']],
+  [20, ['feedback.praise20', 'drei-sterne']],
 ]);
-const GOOD_ANSWERS = ['Genau!', 'Super gerechnet!', 'Treffer!', 'Richtig gut!'];
+const GOOD_ANSWERS = ['feedback.good1', 'feedback.good2', 'feedback.good3', 'feedback.good4'];
 document.documentElement.classList.toggle('reduce-motion', settings.reducedMotion);
 
 function flushProfile() {
@@ -109,7 +110,7 @@ function updateHud() {
   track.setAttribute('aria-valuenow', String(pips));
   Array.from(track.children).forEach((el, index) => el.classList.toggle('lit', index < pips));
   document.querySelector('#combo-label').classList.toggle('combo-charged', stats.combo >= 3);
-  document.querySelector('#combo-value').textContent = `Combo ×${stats.combo}`;
+  document.querySelector('#combo-value').textContent = t('game.combo', { count: stats.combo });
   document.querySelector('#multiplier').textContent = `×${1 + Math.min(3, Math.floor(stats.combo / 5))}`;
   if (round.challenge) {
     const displayed = Math.min(stats.correct, MEGA_MASTER);
@@ -153,9 +154,10 @@ function boardCategories() {
   return [...keys].flatMap(key => {
     const [mode, grade, rows, pace, input, review, scope] = key.split(':');
     if (!MODES[mode] || !['2', '3', '4'].includes(grade) || !/^\d{1,2}(?:,\d{1,2})*$/.test(rows ?? '')) return [];
-    const timeLabel = pace === 'challenge-v1' ? 'Zeit-Challenge' : Number(pace) ? `${Number(pace) / 1000} s` : 'Ohne Uhr';
-    const inputLabel = ({ keypad: ' · Zahlenfeld', choices: ' · Auswahl', mixed: ' · Beide Eingaben' })[input] ?? '';
-    const label = `${MODES[mode].title} · ${grade}. Klasse · ${timeLabel} · ${rows.replaceAll(',', ', ')}${inputLabel}${review === 'true' ? ' · Wiederholung' : ''}${Number(grade) >= 3 ? ({ 'type-product': ' · Einmaleins', 'type-scale10': ' · Zehneraufgaben', 'type-scale100': ' · Hunderteraufgaben (bisher)', 'type-product-varied': ' · Einmaleins', 'type-scale10-varied': ' · Zehneraufgaben', 'type-scale100-varied': ' · Hunderteraufgaben', 'type-scale10-expert': ' · Zehneraufgaben · Experte', 'type-scale100-expert': ' · Hunderteraufgaben · Experte', scope2: ' · Transfer (bisher)' })[scope] ?? ' · Früherer Stand' : ''}`;
+    const timeLabel = pace === 'challenge-v1' ? t('common.timeChallenge') : Number(pace) ? t('common.seconds', { seconds: Number(pace) / 1000 }) : t('common.noClock');
+    const inputLabel = ({ keypad: 'category.inputKeypad', choices: 'category.inputChoices', mixed: 'category.inputBoth' })[input];
+    const scopeLabels = { 'type-product': 'category.typeProduct', 'type-scale10': 'category.typeScale10', 'type-scale100': 'category.typeScale100SoFar', 'type-product-varied': 'category.typeProduct', 'type-scale10-varied': 'category.typeScale10', 'type-scale100-varied': 'category.typeScale100', 'type-scale10-expert': 'category.typeScale10Expert', 'type-scale100-expert': 'category.typeScale100Expert', scope2: 'category.transferSoFar' };
+    const label = `${modeTitle(mode)} · ${t('setup.gradeOption', { grade })} · ${timeLabel} · ${rows.replaceAll(',', ', ')}${inputLabel ? ` · ${t(inputLabel)}` : ''}${review === 'true' ? ` · ${t('category.review')}` : ''}${Number(grade) >= 3 ? ` · ${t(scopeLabels[scope] ?? 'category.olderState')}` : ''}`;
     return [{ key, label, best: profile.bests[key] ?? updateBests({}, profile.records[key] ?? {}).best }];
   });
 }
@@ -171,7 +173,7 @@ function watchStandings() {
   standingsBoard = undefined;
   const revision = standingsRevision;
   const adapter = window.jungleLeaderboard;
-  standingsStatus = adapter?.subscribe ? 'Warte auf den Highscore-Vergleich …' : 'Lokales Spiel · Der Vergleich wird in Kopfknacker verfügbar.';
+  standingsStatus = adapter?.subscribe ? t('standings.waiting') : t('standings.localGame');
   render();
   if (!adapter?.subscribe || !standingsCategory) return;
   const update = (snapshot, status) => {
@@ -180,10 +182,10 @@ function watchStandings() {
     standingsStatus = status;
     render();
   };
-  const disconnected = () => update(undefined, 'Highscores sind gerade nicht erreichbar.');
+  const disconnected = () => update(undefined, t('standings.unreachable'));
   try {
     unsubscribe = adapter.subscribe({ category: standingsCategory, view: standingsFamily ? 'family' : 'player' },
-      value => update(leaderboardSnapshot(value, standingsFamily), 'Mit Kopfknacker verbunden.'), disconnected);
+      value => update(leaderboardSnapshot(value, standingsFamily), t('standings.connected')), disconnected);
   } catch { disconnected(); }
 }
 
@@ -263,12 +265,12 @@ function feedbackCorrect(result, source) {
   const { combo: streak } = round.stats;
   const rect = source.getBoundingClientRect();
   const mastered = result.before !== result.after && result.after === 'MASTERED';
-  const theme = result.milestone ? (STREAK_PRAISE.get(streak) ?? ['Starke Serie!', 'flamme']) : mastered ? ['Diese Aufgabe sitzt!', 'stern'] :
-    !result.first ? ['Drangeblieben!', 'dachs-yay-success'] : null;
-  const message = result.milestone ? `${theme[0]} ${streak} Richtige in Folge!` :
-    !result.first ? 'Gut verbessert!' : mastered ? 'Diese Aufgabe sitzt!' :
-    result.speed ? 'Blitzschnell!' : round.hintStage > 0 ? 'Mit dem Tipp geschafft!' :
-      GOOD_ANSWERS[(round.stats.correct - 1) % GOOD_ANSWERS.length];
+  const theme = result.milestone ? (STREAK_PRAISE.get(streak) ?? ['feedback.praiseFallback', 'flamme']) : mastered ? ['feedback.mastered', 'stern'] :
+    !result.first ? ['feedback.keptGoing', 'dachs-yay-success'] : null;
+  const message = result.milestone ? `${t(theme[0])} ${t('feedback.milestoneCount', { count: streak }, streak)}!` :
+    !result.first ? t('feedback.correctedGood') : mastered ? t('feedback.mastered') :
+    result.speed ? t('feedback.blitz') : round.hintStage > 0 ? t('feedback.withHint') :
+      t(GOOD_ANSWERS[(round.stats.correct - 1) % GOOD_ANSWERS.length]);
   audio.correct(result.milestone, result.megaMaster);
   if (settings.haptics) navigator.vibrate?.(result.milestone ? [24, 32, 24] : 13);
   let marquee = false;
@@ -288,10 +290,10 @@ function feedbackCorrect(result, source) {
       strength,
       major,
       praise: theme && !result.megaMaster && {
-        label: theme[0],
+        label: t(theme[0]),
         icon: theme[1],
-        detail: result.milestone ? `${streak} Richtige in Folge · +${result.gained} Edelsteine` :
-          mastered ? 'Einmaleins gemeistert' : 'Gut verbessert',
+        detail: result.milestone ? `${t('feedback.milestoneCount', { count: streak }, streak)} · ${t('feedback.gemsGained', { gems: result.gained }, result.gained)}` :
+          mastered ? t('feedback.masteredDetail') : t('feedback.correctedDetail'),
         top,
         clearance: hud.getBoundingClientRect().top - top - 7,
       },
@@ -398,7 +400,7 @@ function submit(id, value, source) {
     audio.stopEffects();
     audio.wrong();
     if (round.mode !== 'rush' && round.hintStage === 0) round.hint({ automatic: true });
-    feedback(round.mode === 'rush' ? 'Probier’s noch einmal.' : 'Schau auf den Tipp und probier’s noch einmal.', 'retry', true);
+    feedback(round.mode === 'rush' ? t('feedback.retry') : t('feedback.retryWithHint'), 'retry', true);
   }
   renderTask();
 }
@@ -445,7 +447,7 @@ function navigate(next) {
 function updateAudioSettings() {
   const speaker = document.querySelector('.speaker-button');
   if (speaker) {
-    const label = settings.sound ? 'Ton ausschalten' : 'Ton einschalten';
+    const label = t(settings.sound ? 'header.soundOff' : 'header.soundOn');
     speaker.setAttribute('aria-pressed', String(settings.sound));
     speaker.setAttribute('aria-label', label);
     speaker.title = label;
@@ -562,7 +564,7 @@ function activate(button) {
       if (index === 'enter') {
         if (keypad) {
           if (round.tries.has(Number(keypad))) {
-            feedback('Diese Zahl hast du schon probiert.', 'retry');
+            feedback(t('feedback.alreadyTried'), 'retry');
             keypad = '';
             document.querySelector('#typed-answer').textContent = '–';
           } else submit(Number(value), Number(keypad), button);
@@ -597,6 +599,7 @@ document.addEventListener('input', ({ target }) => {
 });
 document.addEventListener('change', ({ target }) => {
   if (screen === 'teacher' && teacherInput(target, render)) return;
+  if (target.matches('[data-lang-select]')) { setLanguage(target.value); return; }
   if (!target.matches('[data-standings-category]')) return;
   standingsCategory = target.value;
   watchStandings();
@@ -627,13 +630,14 @@ window.addEventListener('pageshow', event => {
   if (screen === 'standings') watchStandings();
   else syncAudioScene();
 });
+await initI18n();
 render();
 
 modal.addEventListener('submit', event => {
   if (!event.target.matches('[data-player-form]')) return;
   event.preventDefault();
   const player = setPlayer(new FormData(event.target).get('name'));
-  if (!player) { event.target.querySelector('.player-error').textContent = 'Bitte gib einen Spielnamen ein.'; return; }
+  if (!player) { event.target.querySelector('.player-error').textContent = t('dialog.nameError'); return; }
   closeDialog();
   render();
   void registerPlayer(player).catch(() => {});
@@ -647,7 +651,7 @@ if (identityEnabled()) {
 
 window.addEventListener('jungle:player-renamed', () => {
   const brand = document.querySelector('.topbar .brand');
-  if (screen === 'home' && brand && getPlayer()) brand.textContent = `Hallo, ${getPlayer().name}!`;
+  if (screen === 'home' && brand && getPlayer()) brand.textContent = t('header.hello', { name: getPlayer().name });
 });
 window.addEventListener('jungle:player-deleted', () => {
   if (identityEnabled() && dialog !== 'name') openDialog('name');
