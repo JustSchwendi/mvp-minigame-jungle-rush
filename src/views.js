@@ -98,7 +98,7 @@ export function setupView(mode, config, reviewOnly) {
       </div><small class="selection">${t(TASK_TYPES[selectedTaskType(config.grade, config.taskType)].exampleKey)}</small>${selectedTaskType(config.grade, config.taskType) !== 'product' ? `<label class="inline-toggle"><input type="checkbox" data-setting="expert" ${config.expert ? 'checked' : ''}> ${t('setup.expertToggle')}</label>` : ''}</fieldset>` : ''}
       <fieldset><legend>${config.grade > 2 && mode !== 'learn' ? t('setup.whichRowsBasis') : t('setup.whichRows')}</legend><div class="chips row-chips">
         ${chips(FACTORS, value => config.rows.includes(value), 'row', value => value)}
-        ${action(t('common.mixed'), 'rows-mixed', { color: 'paper', small: true })}
+        <button class="chip chip-mixed" data-action="rows-mixed" aria-pressed="${!config.rows.length}">${escape(t('common.mixed'))}</button>
       </div>
       <small class="selection">${config.rows.length ? t('common.rowsSelected', { rows: [...config.rows].sort((a, b) => a - b).join(', ') }) : reviewOnly || mode === 'master' || config.grade > 2 ? t('common.mixedAllRows') : t('common.mixedDefaultRows')}</small></fieldset>
       ${mode === 'rush' ? `<fieldset><legend>${t('setup.roundDuration')}</legend><div class="chips">

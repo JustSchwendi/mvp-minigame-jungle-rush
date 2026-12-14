@@ -385,6 +385,7 @@ body[data-screen="game"] .scenery { filter: brightness(.83); }
 .chip:active { transform: translateY(2px); }
 .row-chips { display: grid; grid-template-columns: repeat(7, minmax(44px, 1fr)); max-width: 490px; }
 .row-chips .button { grid-column: span 2; min-width: 0; }
+.row-chips .chip-mixed { grid-column: span 2; }
 @media (max-width: 420px) { .row-chips { grid-template-columns: repeat(5, minmax(44px, 1fr)); } }
 
 .selection, .inline-toggle { display: block; margin-top: 9px; font-size: 15px; font-weight: 520; }

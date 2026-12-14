@@ -16,6 +16,26 @@ modal.setAttribute('aria-labelledby', 'modal-title');
 document.body.append(modal);
 const profile = loadProfile();
 const settings = profile.settings;
+
+// Host-Übergabe (Kopfknacker-Glue jungle-rush-host.js): Vor dem Booten kann
+// window.jungleSetup = { grade, taskType, rows } gesetzt sein — Schulstufe und
+// Schwierigkeit des Kindprofils als Voreinstellung der Runden-Einstellungen
+// (leere rows = „Gemischt"). Gilt pro Boot-Vorgang: wird nach dem Laden der
+// gespeicherten Einstellungen angewendet, damit das Spiel sich am Kinderprofil
+// orientiert; Änderungen innerhalb einer Session bleiben erhalten.
+// Validierung wie in loadProfile(): ungültige Werte lassen die gespeicherte
+// Einstellung gelten.
+function applyHostSetup(target) {
+  const handoff = window.jungleSetup;
+  if (!handoff || typeof handoff !== 'object') return;
+  if ([2, 3, 4].includes(handoff.grade)) target.grade = handoff.grade;
+  if (['auto', 'product', 'scale10', 'scale100'].includes(handoff.taskType)) target.taskType = handoff.taskType;
+  if (Array.isArray(handoff.rows)) {
+    target.rows = [...new Set(handoff.rows.filter(row => Number.isInteger(row) && row >= 1 && row <= 10))];
+  }
+}
+applyHostSetup(settings);
+
 const audio = createAudio(settings);
 const systemMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let screen = 'home';
