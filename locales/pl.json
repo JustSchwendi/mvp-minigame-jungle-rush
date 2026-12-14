@@ -336,5 +336,9 @@
   "identity.scoresError": "Wyniki niedostępne.",
   "identity.changeError": "Zmiana nie powiodła się.",
   "identity.passwordError": "Weryfikacja hasła nie powiodła się.",
-  "identity.auditError": "Protokół niedostępny."
+  "identity.auditError": "Protokół niedostępny.",
+
+  "legal.banner": "Środowisko testowe i open source: Jungle Rush jest bezpłatny dla wszystkich. Zapisywane są tylko twoja nazwa gracza i język – lokalnie w przeglądarce, bez śledzenia.",
+  "legal.dismiss": "Rozumiem",
+  "legal.link": "Informacje prawne"
 }

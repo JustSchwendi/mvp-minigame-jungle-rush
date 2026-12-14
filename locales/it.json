@@ -324,5 +324,9 @@
   "identity.scoresError": "Punteggi non raggiungibili.",
   "identity.changeError": "Modifica non riuscita.",
   "identity.passwordError": "Verifica della password non riuscita.",
-  "identity.auditError": "Registro non disponibile."
+  "identity.auditError": "Registro non disponibile.",
+
+  "legal.banner": "Attività di prova e open source: Jungle Rush è gratuito per tutti. Vengono salvati solo il tuo nome giocatore e la tua lingua, localmente nel browser, senza tracciamento.",
+  "legal.dismiss": "Capito",
+  "legal.link": "Note legali"
 }

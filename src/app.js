@@ -5,7 +5,7 @@ import { createImpactEffects } from './impact.js';
 import { loadProfile, saveProfile } from './progress.js';
 import { Round, MEGA_MASTER, challengeBonus, roundRules } from './round.js';
 import { leaderboardEntry, leaderboardSnapshot, scoreCategory, updateBests } from './leaderboard.js';
-import { MODES, dialogView, gameView, header, homeView, modeTitle, number, progressView, renderResult, rowsView, setupView, standingsView, taskView } from './views.js';
+import { MODES, dialogView, gameView, header, homeView, legalBannerView, modeTitle, number, progressView, renderResult, rowsView, setupView, standingsView, taskView } from './views.js';
 import { t, formatBonus, setLanguage, initI18n } from './i18n.js';
 
 const app = document.querySelector('#app');
@@ -652,6 +652,29 @@ window.addEventListener('pageshow', event => {
 });
 await initI18n();
 render();
+
+const LEGAL_NOTICE_KEY = 'jungle-legal-notice.v1';
+function initLegalNotice() {
+  let seen = false;
+  try { seen = localStorage.getItem(LEGAL_NOTICE_KEY) === '1'; } catch { return; }
+  if (seen) return;
+  const bar = document.createElement('aside');
+  bar.className = 'legal-banner';
+  bar.setAttribute('aria-label', t('legal.link'));
+  bar.innerHTML = legalBannerView();
+  document.body.append(bar);
+  document.body.classList.add('legal-open');
+  const measure = () => document.body.style.setProperty('--legal-banner-h', `${bar.offsetHeight}px`);
+  measure();
+  new ResizeObserver(measure).observe(bar);
+  bar.addEventListener('click', event => {
+    if (!event.target.closest('[data-legal-dismiss]')) return;
+    try { localStorage.setItem(LEGAL_NOTICE_KEY, '1'); } catch { /* Lokales Spiel bleibt nutzbar. */ }
+    bar.remove();
+    document.body.classList.remove('legal-open');
+  });
+}
+initLegalNotice();
 
 modal.addEventListener('submit', event => {
   if (!event.target.matches('[data-player-form]')) return;

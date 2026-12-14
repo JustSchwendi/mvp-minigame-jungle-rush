@@ -323,5 +323,9 @@
   "identity.scoresError": "Resultados indisponíveis.",
   "identity.changeError": "Alteração falhou.",
   "identity.passwordError": "Verificação da palavra-passe falhou.",
-  "identity.auditError": "Registo indisponível."
+  "identity.auditError": "Registo indisponível.",
+
+  "legal.banner": "Operação de teste e código aberto: Jungle Rush é gratuito para todos. Apenas o teu nome de jogador e o teu idioma são guardados – localmente no navegador, sem rastreamento.",
+  "legal.dismiss": "Percebido",
+  "legal.link": "Aviso legal"
 }

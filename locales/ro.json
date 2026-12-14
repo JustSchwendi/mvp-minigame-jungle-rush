@@ -330,5 +330,9 @@
   "identity.scoresError": "Scorurile nu sunt accesibile.",
   "identity.changeError": "Modificare eșuată.",
   "identity.passwordError": "Verificarea parolei eșuată.",
-  "identity.auditError": "Registrul nu este disponibil."
+  "identity.auditError": "Registrul nu este disponibil.",
+
+  "legal.banner": "Funcție de testare și cod deschis: Jungle Rush este gratuit pentru toți. Se salvează doar numele tău de jucător și limba – local în browser, fără urmărire.",
+  "legal.dismiss": "Am înțeles",
+  "legal.link": "Informații juridice"
 }

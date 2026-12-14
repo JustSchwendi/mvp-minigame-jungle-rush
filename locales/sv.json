@@ -323,5 +323,9 @@
   "identity.scoresError": "Highscores kan inte nås.",
   "identity.changeError": "Ändringen misslyckades.",
   "identity.passwordError": "Lösenordskontrollen misslyckades.",
-  "identity.auditError": "Loggen är inte tillgänglig."
+  "identity.auditError": "Loggen är inte tillgänglig.",
+
+  "legal.banner": "Testdrift & öppen källkod: Jungle Rush är gratis för alla. Endast ditt spelnamn och ditt språk sparas – lokalt i webbläsaren, utan spårning.",
+  "legal.dismiss": "Förstått",
+  "legal.link": "Juridisk information"
 }

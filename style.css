@@ -622,6 +622,35 @@ body[data-mode="learn"] .combo, body[data-mode="learn"] .multiplier-pill { visib
 .settings-list { margin-bottom: 19px; }
 .settings-list label { display: flex; justify-content: space-between; align-items: center; min-height: 39px; gap: 8px; font-size: 18px; font-weight: 560; }
 .settings-list input[type="checkbox"] { width: 25px; height: 25px; }
+
+/* Hinweisleiste beim ersten Start (Transparenz, nicht blockierend). Im Spielbild
+   ausgeblendet, damit die Runde nicht überlagert wird; body-Puffer verhindert,
+   dass auf Menüscreens Inhalte verdeckt werden. */
+.legal-banner {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 7px 16px;
+  padding: 10px max(4vw, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(4vw, env(safe-area-inset-left));
+  background: #0d241bee;
+  border-top: 3px solid #ffb627;
+  color: #fff2b6;
+  font-size: clamp(13px, 1.7vw, 16px);
+  line-height: 1.35;
+  text-align: center;
+}
+.legal-banner p { margin: 0; max-width: 72ch; }
+.legal-banner a { color: #ffe28c; font-weight: 650; }
+.legal-banner .button { flex: 0 0 auto; }
+body.legal-open { padding-bottom: var(--legal-banner-h, 96px); }
+body[data-screen="game"] .legal-banner { display: none; }
+body[data-screen="game"].legal-open { padding-bottom: 0; }
 .settings-list input[type="range"] { width: min(45%, 180px); }
 .modal > .button { width: 100%; }
 

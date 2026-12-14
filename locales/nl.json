@@ -323,5 +323,9 @@
   "identity.scoresError": "Highscores niet bereikbaar.",
   "identity.changeError": "Wijziging mislukt.",
   "identity.passwordError": "Wachtwoordcontrole mislukt.",
-  "identity.auditError": "Logboek niet beschikbaar."
+  "identity.auditError": "Logboek niet beschikbaar.",
+
+  "legal.banner": "Testomgeving & open source: Jungle Rush is gratis voor iedereen. Alleen je spelnaam en je taal worden opgeslagen – lokaal in je browser, zonder tracking.",
+  "legal.dismiss": "Begrepen",
+  "legal.link": "Juridische kennisgeving"
 }

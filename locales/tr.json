@@ -324,5 +324,9 @@
   "identity.scoresError": "Skorlar erişilemiyor.",
   "identity.changeError": "Değişiklik başarısız.",
   "identity.passwordError": "Şifre doğrulaması başarısız.",
-  "identity.auditError": "Kayıt kullanılamıyor."
+  "identity.auditError": "Kayıt kullanılamıyor.",
+
+  "legal.banner": "Test işletimi ve açık kaynak: Jungle Rush herkes için ücretsizdir. Yalnızca oyuncu adın ve dilin tarayıcında yerel olarak saklanır – takip yok.",
+  "legal.dismiss": "Anladım",
+  "legal.link": "Yasal bilgiler"
 }

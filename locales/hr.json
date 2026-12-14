@@ -330,5 +330,9 @@
   "identity.scoresError": "Rezultati nisu dostupni.",
   "identity.changeError": "Izmjena nije uspjela.",
   "identity.passwordError": "Lozinka nije provjerena.",
-  "identity.auditError": "Izvještaj nije dostupan."
+  "identity.auditError": "Izvještaj nije dostupan.",
+
+  "legal.banner": "Testni rad i otvoreni kod: Jungle Rush je besplatan za sve. Spremaju se samo tvoje ime igrača i jezik – lokalno u pregledniku, bez praćenja.",
+  "legal.dismiss": "Razumijem",
+  "legal.link": "Pravne informacije"
 }

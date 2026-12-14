@@ -330,5 +330,9 @@
   "identity.scoresError": "Highscore není dostupný.",
   "identity.changeError": "Změna selhala.",
   "identity.passwordError": "Ověření hesla selhalo.",
-  "identity.auditError": "Protokol není dostupný."
+  "identity.auditError": "Protokol není dostupný.",
+
+  "legal.banner": "Testovací provoz a open source: Jungle Rush je zdarma pro všechny. Ukládají se jen tvé herní jméno a jazyk – místně v prohlížeči, bez sledování.",
+  "legal.dismiss": "Rozumím",
+  "legal.link": "Právní informace"
 }

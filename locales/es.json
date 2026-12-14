@@ -324,5 +324,9 @@
   "identity.scoresError": "Marcadores no disponibles.",
   "identity.changeError": "Cambio fallido.",
   "identity.passwordError": "Verificación de contraseña fallida.",
-  "identity.auditError": "Registro no disponible."
+  "identity.auditError": "Registro no disponible.",
+
+  "legal.banner": "Prueba y código abierto: Jungle Rush es gratuito para todas las personas. Solo se guardan tu nombre de jugador y tu idioma, localmente en el navegador, sin seguimiento.",
+  "legal.dismiss": "Entendido",
+  "legal.link": "Aviso legal"
 }

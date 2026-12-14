@@ -324,5 +324,9 @@
   "identity.scoresError": "A pontszámok nem érhetők el.",
   "identity.changeError": "A változtatás sikertelen.",
   "identity.passwordError": "A jelszóellenőrzés sikertelen.",
-  "identity.auditError": "A jegyzék nem elérhető."
+  "identity.auditError": "A jegyzék nem elérhető.",
+
+  "legal.banner": "Teszt üzem & nyílt forráskód: A Jungle Rush ingyenes mindenki számára. Csak a játéknév és a nyelv tárolódik – helyben a böngészőben, nyomkövetés nélkül.",
+  "legal.dismiss": "Értem",
+  "legal.link": "Jogi információk"
 }

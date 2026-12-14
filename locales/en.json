@@ -323,5 +323,9 @@
   "identity.scoresError": "Highscores not reachable.",
   "identity.changeError": "Change failed.",
   "identity.passwordError": "Password check failed.",
-  "identity.auditError": "Log not available."
+  "identity.auditError": "Log not available.",
+
+  "legal.banner": "Test operation & open source: Jungle Rush is free for everyone. Only your player name and your language are stored – locally in your browser, without tracking.",
+  "legal.dismiss": "Got it",
+  "legal.link": "Legal notice"
 }

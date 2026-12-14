@@ -3,7 +3,7 @@
 Jede Sprache liegt als eigene JSON-Datei vor: `de.json` (Quelltext/Wahrheitsquelle),
 `en.json`, `es.json`, `it.json`, `pl.json`, `sk.json`, `cs.json`, `nl.json`, `da.json`,
 `sv.json`, `nb.json`, `pt.json`, `tr.json`, `hu.json`, `ro.json`, `hr.json`, `sr.json`,
-`sl.json` — insgesamt 18 Dateien, alle mit identischer Key-Struktur (285 Keys).
+`sl.json` — insgesamt 18 Dateien, alle mit identischer Key-Struktur (288 Keys).
 
 > **Englisch:** Every language lives in its own JSON file. `de.json` is the source of
 > truth. See below for the format rules — contributions of new languages and fixes are

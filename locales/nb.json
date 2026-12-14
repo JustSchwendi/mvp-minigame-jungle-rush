@@ -323,5 +323,9 @@
   "identity.scoresError": "Highscores er ikke tilgjengelig.",
   "identity.changeError": "Endringen mislyktes.",
   "identity.passwordError": "Passordkontroll mislyktes.",
-  "identity.auditError": "Loggen er ikke tilgjengelig."
+  "identity.auditError": "Loggen er ikke tilgjengelig.",
+
+  "legal.banner": "Testdrift & åpen kildekode: Jungle Rush er gratis for alle. Kun spillernavnet og språket ditt lagres – lokalt i nettleseren, uten sporing.",
+  "legal.dismiss": "Forstått",
+  "legal.link": "Juridisk informasjon"
 }

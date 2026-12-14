@@ -324,5 +324,9 @@
   "identity.scoresError": "Highscores nicht erreichbar.",
   "identity.changeError": "Änderung fehlgeschlagen.",
   "identity.passwordError": "Kennwortprüfung fehlgeschlagen.",
-  "identity.auditError": "Protokoll nicht verfügbar."
+  "identity.auditError": "Protokoll nicht verfügbar.",
+
+  "legal.banner": "Testbetrieb & Open Source: Jungle Rush ist kostenlos für alle. Gespeichert wird nur dein Spielname und deine Sprache – lokal im Browser, ohne Tracking.",
+  "legal.dismiss": "Verstanden",
+  "legal.link": "Rechtliche Hinweise"
 }

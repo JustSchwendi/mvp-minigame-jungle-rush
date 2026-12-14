@@ -330,5 +330,15 @@ export function dialogView(type, config) {
       <label><span>${t('dialog.masterVolume')}</span><input type="range" min="0" max="1" step="0.05" value="${config.volume}" data-setting="volume"></label>
       <label><span>${t('dialog.musicVolume')}</span><input type="range" min="0" max="1" step="0.05" value="${config.musicVolume}" data-setting="musicVolume"></label>
     </div>
-    ${action(t('common.done'), 'close-settings', { icon: 'richtig' })}`;
+    <div class="dialog-actions">
+      ${action(t('common.done'), 'close-settings', { icon: 'richtig' })}
+      <a class="button button-paper" href="rechtliches.html" target="_blank" rel="noopener">${escape(t('legal.link'))}</a>
+    </div>`;
+}
+
+// Hinweisleiste beim ersten Start: Transparenz über den lokalen Speicherausbau,
+// nicht blockierend; „Verstanden" legt das Bestätigungs-Lokal-Storage-Flag.
+export function legalBannerView() {
+  return `<p>${escape(t('legal.banner'))} <a href="rechtliches.html" target="_blank" rel="noopener">${escape(t('legal.link'))}</a></p>
+    <button class="button button-lime button-small" type="button" data-legal-dismiss><span>${escape(t('legal.dismiss'))}</span></button>`;
 }
