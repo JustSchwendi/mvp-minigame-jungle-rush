@@ -2,6 +2,19 @@ const json = (body, status = 200) => Response.json(body, { status, headers: { 'C
 const idPattern = /^[a-f0-9]{32}$/;
 const categoryPattern = /^[a-z0-9,:-]{1,250}$/;
 const bounded = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;
+// Best-effort-Flutgrenze pro Instanz (auf Cloudflare pro Isolate, nicht global geteilt).
+const writeBuckets = new Map();
+function floodLimited(key, limit) {
+  const now = Date.now();
+  const bucket = writeBuckets.get(key);
+  if (!bucket || bucket.reset <= now) {
+    writeBuckets.set(key, { count: 1, reset: now + 60000 });
+    return false;
+  }
+  bucket.count++;
+  if (writeBuckets.size > 5000) for (const [mapKey, value] of writeBuckets) if (value.reset <= now) writeBuckets.delete(mapKey);
+  return bucket.count > limit;
+}
 function validScoreCategory(category) {
   if (!categoryPattern.test(category ?? '')) return false;
   const [mode, grade, rows, pace, input, review, scope, ...rest] = category.split(':');
@@ -15,7 +28,13 @@ function validScoreCategory(category) {
   return scopes.includes(scope);
 }
 
-const validName = name => typeof name === 'string' && name.trim().replace(/\s+/gu, ' ').length >= 1 && name.trim().replace(/\s+/gu, ' ').length <= 30 && !/[\p{Cc}<>]/u.test(name);
+// Steuer- und Formatzeichen (inkl. Bidi-Override, Zero-Width) werden am Roh-Namen
+// abgelehnt; Whitespace-Normalisierung und Längenlimit gelten für den gereinigten Namen.
+function validName(raw) {
+  if (typeof raw !== 'string' || /[\p{Cc}\p{Cf}<>]/u.test(raw)) return false;
+  const name = raw.trim().replace(/\s+/gu, ' ');
+  return name.length >= 1 && name.length <= 30;
+}
 async function matchesPassword(candidate, secret) {
   const encoder = new TextEncoder();
   const options = { name: 'HMAC', hash: 'SHA-256' };
@@ -38,14 +57,19 @@ async function authorize(request, db, secret, candidate, actorId, auditLog) {
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip)));
   const ipHash = Array.from(digest, value => value.toString(16).padStart(2, '0')).join('');
   const now = Date.now();
+  await db.prepare('DELETE FROM admin_attempts WHERE reset_at < ?').bind(now - 86400000).run();
   const attempt = await db.prepare('SELECT failures, reset_at FROM admin_attempts WHERE ip_hash = ?').bind(ipHash).first();
-  if (attempt && attempt.reset_at > now && attempt.failures >= 5) {
-    await auditFailure(db, actorId, 'gesperrt', auditLog);
-    return json({ error: 'Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.' }, 429);
-  }
-  if (typeof candidate !== 'string' || candidate.length > 256 || !candidate || !await matchesPassword(candidate, secret)) {
+  const locked = Boolean(attempt && attempt.reset_at > now && attempt.failures >= 5);
+  const ok = typeof candidate === 'string' && candidate.length > 0 && candidate.length <= 256 && await matchesPassword(candidate, secret);
+  // Das korrekte Kennwort hebt einen aktiven Lockout auf (eine geteilte Schul-IP soll die
+  // legitime Admin-Person nicht aussperren); falsche Kennwörter bleiben auch im Lockout begrenzt.
+  if (!ok) {
+    if (locked) {
+      await auditFailure(db, actorId, `gesperrt (IP ${ipHash.slice(0, 16)})`, auditLog);
+      return json({ error: 'Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.' }, 429);
+    }
     await db.prepare('INSERT INTO admin_attempts (ip_hash, failures, reset_at) VALUES (?, 1, ?) ON CONFLICT(ip_hash) DO UPDATE SET failures = CASE WHEN reset_at <= ? THEN 1 ELSE failures + 1 END, reset_at = CASE WHEN reset_at <= ? THEN excluded.reset_at ELSE reset_at END').bind(ipHash, now + 900000, now, now).run();
-    await auditFailure(db, actorId, 'falsches Kennwort', auditLog);
+    await auditFailure(db, actorId, `falsches Kennwort (IP ${ipHash.slice(0, 16)})`, auditLog);
     return json({ error: 'Masterkennwort nicht richtig.' }, 401);
   }
   await db.prepare('DELETE FROM admin_attempts WHERE ip_hash = ?').bind(ipHash).run();
@@ -57,6 +81,11 @@ export async function handleApi(request, db, adminPassword, auditLog) {
   if (!db) return json({ error: 'Datenbank nicht verbunden.' }, 503);
   try {
     if (request.method === 'POST') {
+      // Custom-Header erzwingt Preflight und blockt Simple-Request-CSRF von fremden Sites.
+      if (request.headers.get('x-jungle-request') !== '1') return json({ error: 'Ungültige Anfrage.' }, 400);
+      const clientIp = request.headers.get('cf-connecting-ip') || 'unknown';
+      if (url.pathname === '/api/players' && floodLimited(`players:${clientIp}`, 30)) return json({ error: 'Zu viele Anfragen. Bitte kurz warten.' }, 429);
+      if (url.pathname === '/api/scores' && floodLimited(`scores:${clientIp}`, 60)) return json({ error: 'Zu viele Anfragen. Bitte kurz warten.' }, 429);
       if (Number(request.headers.get('content-length') ?? 0) > 4096) return json({ error: 'Anfrage zu groß.' }, 413);
       const reader = request.body?.getReader();
       const decoder = new TextDecoder();
@@ -75,7 +104,7 @@ export async function handleApi(request, db, adminPassword, auditLog) {
       try { body = JSON.parse(text); } catch { return json({ error: 'Ungültige Anfrage.' }, 400); }
       if (url.pathname === '/api/players') {
         const name = typeof body.name === 'string' ? body.name.trim().replace(/\s+/gu, ' ') : '';
-        if (!idPattern.test(body.id ?? '') || !validName(name)) return json({ error: 'Bitte gib einen Namen mit höchstens 30 Zeichen ein.' }, 400);
+        if (!idPattern.test(body.id ?? '') || !validName(body.name)) return json({ error: 'Bitte gib einen Namen mit höchstens 30 Zeichen ein.' }, 400);
         await db.prepare('INSERT OR IGNORE INTO players (id, name, created_at) VALUES (?, ?, ?)').bind(body.id, name, Date.now()).run();
         const player = await db.prepare('SELECT name, deleted FROM players WHERE id = ?').bind(body.id).first();
         if (player.deleted) return json({ error: 'Spielerprofil wurde gelöscht.' }, 410);
@@ -110,7 +139,11 @@ export async function handleApi(request, db, adminPassword, auditLog) {
         if (!idPattern.test(playerId ?? '') || !/^[a-z0-9-]{1,64}$/.test(round?.roundId ?? '') || !validScoreCategory(round?.category) ||
             !bounded(stats?.points, 1, 1000000) || !bounded(stats?.correct, 1, 10000) || !bounded(stats?.evaluated, stats.correct, 10000) ||
             !(stats.firstCorrect == null || bounded(stats.firstCorrect, 0, stats.correct)) ||
-            !(stats.fastest === null || bounded(stats.fastest, 280, 3600000))) return json({ error: 'Ungültiges Ergebnis.' }, 400);
+            // Produktentscheid 2026-12-11: Schnelligkeit wird nicht plausibilisiert blockiert
+            // (2×1 ist in 200 ms legitim, gestufte Grenzen pro Aufgabe serverseitig nicht
+            // möglich, da nur der aggregierte Schnellwert vorliegt) — Cheaten ist erlaubt.
+            // 110 ms entspricht der engine-internen Mindest-Latenz bis zum Submit.
+            !(stats.fastest === null || bounded(stats.fastest, 110, 3600000))) return json({ error: 'Ungültiges Ergebnis.' }, 400);
         const player = await db.prepare('SELECT id FROM players WHERE id = ? AND deleted = 0').bind(playerId).first();
         if (!player) return json({ error: 'Spielname noch nicht registriert.' }, 404);
         await db.prepare('INSERT INTO scores (player_id, round_id, category, points, correct, fastest, created_at, evaluated, first_correct) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(player_id, category) DO UPDATE SET round_id = excluded.round_id, points = excluded.points, correct = excluded.correct, fastest = excluded.fastest, created_at = excluded.created_at, evaluated = excluded.evaluated, first_correct = excluded.first_correct WHERE excluded.points > scores.points').bind(playerId, round.roundId, round.category, stats.points, stats.correct, stats.fastest, Date.now(), stats.evaluated, stats.firstCorrect ?? null).run();
@@ -118,7 +151,10 @@ export async function handleApi(request, db, adminPassword, auditLog) {
       }
     }
     if (request.method === 'GET' && url.pathname === '/api/players') {
+      if (floodLimited(`roster:${request.headers.get('cf-connecting-ip') || 'unknown'}`, 120)) return json({ error: 'Zu viele Anfragen. Bitte kurz warten.' }, 429);
       const query = (url.searchParams.get('q') ?? '').trim().slice(0, 30).toLocaleLowerCase('de-AT');
+      // Leere Suchanfrage würde sonst über (q = '') die gesamte Namensliste liefern.
+      if (!query) return json({ error: 'Bitte nach Namen suchen.' }, 400);
       const result = await db.prepare("SELECT id, name FROM players WHERE deleted = 0 AND (instr(lower(replace(replace(replace(name, 'Ä', 'ä'), 'Ö', 'ö'), 'Ü', 'ü')), ?) > 0 OR ? = ?) ORDER BY name COLLATE NOCASE LIMIT 100").bind(query, query, '').all();
       return json({ players: result.results });
     }

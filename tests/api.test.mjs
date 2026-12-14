@@ -11,7 +11,7 @@ test('teacher search includes players without scores and score categories stay s
   const db = localDatabase(directory);
   const secret = 'test-secret-12345';
   try {
-    const call = (path, body) => handleApi(new Request(`http://localhost${path}`, body ? { method: 'POST', body: JSON.stringify(body) } : {}), db, secret);
+    const call = (path, body) => handleApi(new Request(`http://localhost${path}`, body ? { method: 'POST', body: JSON.stringify(body), headers: { 'X-Jungle-Request': '1' } } : {}), db, secret);
     const playerId = 'a'.repeat(32), secondId = 'b'.repeat(32);
     assert.equal((await call('/api/players', { id: playerId, name: 'Änne' })).status, 200);
     assert.equal((await call('/api/players', { id: secondId, name: 'Ben' })).status, 200);
@@ -75,7 +75,7 @@ test('existing records migrate without inventing statistics; moderation requires
   old.close();
   const db = localDatabase(directory);
   try {
-    const request = (path, body) => new Request(`http://localhost${path}`, body ? { method: 'POST', body: JSON.stringify(body) } : {});
+    const request = (path, body) => new Request(`http://localhost${path}`, body ? { method: 'POST', body: JSON.stringify(body), headers: { 'X-Jungle-Request': '1' } } : {});
     const scores = await (await handleApi(request('/api/scores?category=rush%3A2%3A1%3A0%3A-%3Afalse&players=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'), db)).json();
     assert.equal(scores.scores[0].points, 500);
     assert.equal(scores.scores[0].evaluated, null);
@@ -109,4 +109,35 @@ test('best-only migration backs up and retains the highest previous score', () =
     assert.equal(current.prepare('SELECT points FROM scores').get().points, 200);
     current.close();
   } finally { db.close(); for (const name of readdirSync(directory)) unlinkSync(join(directory, name)); rmdirSync(directory); }
+});
+
+test('security regressions: request header, empty search, control characters in name, fast rounds, lockout release', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'jungle-security-'));
+  const db = localDatabase(directory);
+  const secret = 'test-secret-12345';
+  try {
+    const call = (path, init) => handleApi(new Request(`http://localhost${path}`, init), db, secret);
+    const post = body => ({ method: 'POST', body: JSON.stringify(body), headers: { 'X-Jungle-Request': '1' } });
+    const playerId = 'c'.repeat(32);
+    // Simple-Request-CSRF: POST ohne Custom-Header wird abgelehnt.
+    assert.equal((await call('/api/players', { method: 'POST', body: JSON.stringify({ id: playerId, name: 'OhneHeader' }) })).status, 400);
+    // Steuer-/Formatzeichen im Roh-Namen werden abgelehnt (Bidi-Override, Zero-Width, NUL).
+    assert.equal((await call('/api/players', post({ id: playerId, name: 'A‮B' }))).status, 400);
+    assert.equal((await call('/api/players', post({ id: playerId, name: 'A​B' }))).status, 400);
+    assert.equal((await call('/api/players', post({ id: playerId, name: 'A\u0000B' }))).status, 400);
+    assert.equal((await call('/api/players', post({ id: playerId, name: 'Anna' }))).status, 200);
+    // Leere Suchanfrage liefert nicht mehr die gesamte Namensliste.
+    assert.equal((await call('/api/players?q=')).status, 400);
+    assert.equal((await (await call('/api/players?q=Anna')).json()).players.length, 1);
+    // fastest=200 ms wird akzeptiert (legitime schnelle Lösung); nur unter Engine-Minimum abgelehnt.
+    const category = 'rush:4:10:0:-:false:type-product-varied';
+    const round = { roundId: 'sec-1', category, stats: { points: 100, correct: 2, evaluated: 2, firstCorrect: 2, fastest: 200 } };
+    assert.equal((await call('/api/scores', post({ playerId, round }))).status, 200);
+    assert.equal((await call('/api/scores', post({ playerId, round: { ...round, roundId: 'sec-2', stats: { ...round.stats, fastest: 109 } } }))).status, 400);
+    // Falsche Kennwörter sperren die IP; korrektes Kennwort hebt den Lockout wieder auf.
+    for (let i = 0; i < 5; i++) assert.equal((await call('/api/admin-verify', post({ password: 'falsch', actorId: playerId }))).status, 401);
+    assert.equal((await call('/api/admin-verify', post({ password: 'falsch', actorId: playerId }))).status, 429);
+    assert.equal((await call('/api/admin-verify', post({ password: secret, actorId: playerId }))).status, 200);
+    assert.equal((await call('/api/admin-verify', post({ password: 'falsch', actorId: playerId }))).status, 401);
+  } finally { db.close(); unlinkSync(join(directory, 'leaderboard.sqlite')); rmdirSync(directory); }
 });

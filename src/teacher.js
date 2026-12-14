@@ -47,7 +47,8 @@ function updatePlayers() {
   const list = document.querySelector('[data-teacher-players]');
   const chosen = document.querySelector('[data-teacher-selection]');
   if (!list || !chosen) return;
-  list.innerHTML = players.length ? players.map(p => `<label><input type="checkbox" data-teacher-player="${escape(p.id)}" ${selected.has(p.id) ? 'checked' : ''}> ${escape(p.name)}</label>`).join('') : `<p>${t('teacher.noNames')}</p>`;
+  // Ohne Suchtext wird bewusst keine Liste geladen (Roster-Dump-Schutz): dann Hinweis statt „keine Namen".
+  list.innerHTML = players.length ? players.map(p => `<label><input type="checkbox" data-teacher-player="${escape(p.id)}" ${selected.has(p.id) ? 'checked' : ''}> ${escape(p.name)}</label>`).join('') : `<p>${query.trim() ? t('teacher.noNames') : t('teacher.searchChildren')}</p>`;
   chosen.textContent = t('teacher.childSelected', { count: selected.size }, selected.size);
 }
 // Labels sind Schlüssel und werden erst in updateResults() über t() aufgelöst
@@ -135,7 +136,9 @@ function managePlayer(id) {
 async function refresh() {
   const current = revision;
   try {
-    const [nextPlayers, nextScores] = await Promise.all([fetchPlayers(query), fetchScores(category(), [...selected.keys()], recentOnly)]);
+    // Leere Suchanfrage wird nicht mehr gesendet: der Server lehnt q='' ab (Roster-Dump-Schutz),
+    // also ohne Suchtext bewusst keine Liste laden.
+    const [nextPlayers, nextScores] = await Promise.all([query.trim() ? fetchPlayers(query) : Promise.resolve([]), fetchScores(category(), [...selected.keys()], recentOnly)]);
     if (current !== revision) return;
     players = nextPlayers; scores = nextScores; error = '';
     for (const player of players) if (selected.has(player.id)) selected.set(player.id, player);

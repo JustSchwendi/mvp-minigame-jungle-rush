@@ -23,6 +23,14 @@ const types = {
   '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2',
   '.mp3': 'audio/mpeg', '.json': 'application/json; charset=utf-8',
 };
+// Sicherheitsheader für lokale Tests als Spiegel der CF-Pages-_headers-Datei (kein HSTS,
+// weil lokal über http; frame-ancestors bleibt auf 'self' begrenzt).
+const SECURITY_HEADERS = {
+  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'X-Frame-Options': 'SAMEORIGIN',
+};
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
@@ -30,30 +38,31 @@ const server = createServer(async (req, res) => {
       const chunks = [];
       for await (const chunk of req) {
         chunks.push(chunk);
-        if (chunks.reduce((sum, item) => sum + item.length, 0) > 4096) { res.writeHead(413).end(); return; }
+        if (chunks.reduce((sum, item) => sum + item.length, 0) > 4096) { res.writeHead(413, { ...SECURITY_HEADERS, 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify({ error: 'Anfrage zu groß.' })); return; }
       }
       const headers = new Headers(req.headers);
       headers.set('cf-connecting-ip', req.socket.remoteAddress || 'local');
       const response = await handleApi(new Request(url, { method: req.method, headers, ...(['GET', 'HEAD'].includes(req.method) ? {} : { body: Buffer.concat(chunks) }) }), db, adminPassword, auditLog);
-      res.writeHead(response.status, Object.fromEntries(response.headers));
+      res.writeHead(response.status, { ...SECURITY_HEADERS, ...Object.fromEntries(response.headers) });
       res.end(Buffer.from(await response.arrayBuffer()));
       return;
     }
     let path = decodeURIComponent(url.pathname);
     if (path === '/') path = '/index.html';
-    const allowed = /^\/(?:index\.html|style\.css|(?:src|assets|fonts)\/[\w.-]+|sounds\/[\w.,-]+\.mp3|locales\/[a-z]{2}\.json)$/.test(path);
+    const allowed = /^\/(?:index\.html|style\.css|rechtliches\.html|(?:src|assets|fonts)\/[\w.-]+|sounds\/[\w.,-]+\.mp3|locales\/[a-z]{2}\.json)$/.test(path);
     const type = types[extname(path)];
     if (!allowed || !type || !['GET', 'HEAD'].includes(req.method)) {
-      res.writeHead(404).end();
+      res.writeHead(404, SECURITY_HEADERS).end();
       return;
     }
     const file = join(root, path);
     const info = await stat(file);
     if (!info.isFile()) {
-      res.writeHead(404).end();
+      res.writeHead(404, SECURITY_HEADERS).end();
       return;
     }
     res.writeHead(200, {
+      ...SECURITY_HEADERS,
       'Content-Type': type,
       'Content-Length': info.size,
       'Cache-Control': /^\/(?:assets|fonts|sounds)\//.test(path) ? 'public, max-age=3600' : 'no-cache',
@@ -61,7 +70,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'HEAD') res.end();
     else createReadStream(file).on('error', () => res.destroy()).pipe(res);
   } catch {
-    res.writeHead(404).end();
+    res.writeHead(404, SECURITY_HEADERS).end();
   }
 });
 const host = process.env.JUNGLE_HOST || '127.0.0.1';

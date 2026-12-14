@@ -17,8 +17,11 @@ export function getPlayer() {
   return valid(player) ? { id: player.id, name: normalize(player.name) } : null;
 }
 export function setPlayer(name) {
+  // Roh-Namen auf Steuer-/Formatzeichen (inkl. Bidi-Override, Zero-Width) prüfen,
+  // bevor Normalisierung sie unsichtbar machen könnte.
+  const raw = name;
   name = normalize(name);
-  if (!name || /[\p{Cc}<>]/u.test(name)) return null;
+  if (!name || /[\p{Cc}\p{Cf}<>]/u.test(raw)) return null;
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   const id = getPlayer()?.id ?? Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
   const player = { id, name };
@@ -27,7 +30,7 @@ export function setPlayer(name) {
 }
 export async function registerPlayer(player = getPlayer()) {
   if (!player) return false;
-  const response = await fetch('/api/players', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(player) });
+  const response = await fetch('/api/players', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Jungle-Request': '1' }, body: JSON.stringify(player) });
   if (response.status === 410) {
     document.cookie = `${cookieName}=; Max-Age=0; Path=/; SameSite=Lax`;
     savePending(pending().filter(item => item.playerId !== player.id));
@@ -58,7 +61,7 @@ export function retryResults() {
     if (!await registerPlayer(player)) throw new Error(t('identity.registerError'));
     for (const item of pending()) {
       if (item.playerId !== player.id) continue;
-      const response = await fetch('/api/scores', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item) });
+      const response = await fetch('/api/scores', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Jungle-Request': '1' }, body: JSON.stringify(item) });
       if (!response.ok) throw new Error(t('identity.saveError'));
       savePending(pending().filter(entry => entry.playerId !== item.playerId || entry.round.roundId !== item.round.roundId));
     }
@@ -83,18 +86,18 @@ export async function fetchScores(category, ids, recentOnly = false) {
 }
 
 export async function moderatePlayer(action, playerId, password, name) {
-  const response = await fetch('/api/moderate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, playerId, password, name, actorId: getPlayer()?.id }) });
+  const response = await fetch('/api/moderate', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Jungle-Request': '1' }, body: JSON.stringify({ action, playerId, password, name, actorId: getPlayer()?.id }) });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || t('identity.changeError'));
 }
 
 export async function verifyAdmin(password) {
-  const response = await fetch('/api/admin-verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password, actorId: getPlayer()?.id }) });
+  const response = await fetch('/api/admin-verify', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Jungle-Request': '1' }, body: JSON.stringify({ password, actorId: getPlayer()?.id }) });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || t('identity.passwordError'));
 }
 export async function downloadAudit(password) {
-  const response = await fetch('/api/admin-audit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password, actorId: getPlayer()?.id }) });
+  const response = await fetch('/api/admin-audit', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Jungle-Request': '1' }, body: JSON.stringify({ password, actorId: getPlayer()?.id }) });
   if (!response.ok) { const result = await response.json(); throw new Error(result.error || t('identity.auditError')); }
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);

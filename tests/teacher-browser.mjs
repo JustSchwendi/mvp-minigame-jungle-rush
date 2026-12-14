@@ -61,7 +61,7 @@ try {
     const cookie = document.cookie.split('; ').find(part => part.startsWith('jungle_player='));
     const playerId = JSON.parse(decodeURIComponent(cookie.slice('jungle_player='.length))).id;
     const round = { roundId: 'sort-test', category: 'rush:4:1,2:0:-:false:type-product-varied', stats: { points: 2, correct: 1, evaluated: 2, firstCorrect: 1, fastest: 280 } };
-    const response = await fetch('/api/scores', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ playerId, round }) });
+    const response = await fetch('/api/scores', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Jungle-Request': '1' }, body: JSON.stringify({ playerId, round }) });
     if (!response.ok) throw new Error('test score failed');
   });
   await teacher.waitForFunction(name => { const row = [...document.querySelectorAll('[data-teacher-results] tbody tr')].find(row => row.textContent.includes(name)); return row && row.cells[1].textContent === '2'; }, ben, { timeout: 15000 });
