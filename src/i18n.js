@@ -4,7 +4,12 @@
 // Ein Sprachwechsel setzt das Cookie und lädt die Seite neu, damit eine Runde
 // nicht mit gemischten Sprachen läuft (Aufgaben werden bei der Generierung
 // einsprachig "eingebrannt"). Laufende Runde geht dabei verloren.
-export const SUPPORTED = ['de', 'en', 'es', 'it', 'pl', 'sk', 'cs', 'nl', 'da', 'sv', 'nb', 'pt', 'tr', 'hu', 'ro', 'hr', 'sr', 'sl'];
+export const SUPPORTED = ['de', 'en', 'es', 'it', 'pl', 'sk', 'cs', 'nl', 'da', 'sv', 'nb', 'pt', 'tr', 'hu', 'ro', 'hr', 'sr', 'sl', 'ar', 'uk', 'ru'];
+
+// RTL-Sprachen: applyLanguage setzt für diese Codes dir="rtl" auf <html>.
+// Erster Fall: ar (Arabisch). Zahlen bleiben westlich (Intl.NumberFormat('ar')
+// rendert in aktuellem ICU latn — empirisch geprüft, siehe locales/README.md).
+const RTL_LANGUAGES = new Set(['ar']);
 
 // Endonyme Namen + Flaggen (Emoji). Auf Windows werden Flaggen als
 // Ländercodes gerendert — bewusst akzeptiert (Endonyme brauchen keine Übersetzung).
@@ -27,6 +32,9 @@ export const LANGUAGES = [
   ['hr', '🇭🇷 Hrvatski'],
   ['sr', '🇷🇸 Srpski'],
   ['sl', '🇸🇮 Slovenščina'],
+  ['ar', '🇸🇦 العربية'],
+  ['uk', '🇺🇦 Українська'],
+  ['ru', '🇷🇺 Русский'],
 ];
 
 const COOKIE = 'jr-lang';
@@ -77,6 +85,7 @@ export function applyLanguage(code) {
   bonusFormat = new Intl.NumberFormat(code, { maximumFractionDigits: 2 });
   try {
     document.documentElement.lang = code;
+    document.documentElement.dir = RTL_LANGUAGES.has(code) ? 'rtl' : 'ltr';
     document.title = t('app.title');
   } catch { /* kein DOM */ }
 }

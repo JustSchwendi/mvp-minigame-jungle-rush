@@ -3,7 +3,7 @@
 Jede Sprache liegt als eigene JSON-Datei vor: `de.json` (Quelltext/Wahrheitsquelle),
 `en.json`, `es.json`, `it.json`, `pl.json`, `sk.json`, `cs.json`, `nl.json`, `da.json`,
 `sv.json`, `nb.json`, `pt.json`, `tr.json`, `hu.json`, `ro.json`, `hr.json`, `sr.json`,
-`sl.json` — insgesamt 18 Dateien, alle mit identischer Key-Struktur (288 Keys).
+`sl.json`, `ar.json`, `uk.json`, `ru.json` — insgesamt 21 Dateien, alle mit identischer Key-Struktur (288 Keys).
 
 > **Englisch:** Every language lives in its own JSON file. `de.json` is the source of
 > truth. See below for the format rules — contributions of new languages and fixes are
@@ -26,6 +26,9 @@ Jede Sprache liegt als eigene JSON-Datei vor: `de.json` (Quelltext/Wahrheitsquel
   | pl | `one`, `few`, `many`, `other` |
   | sk, cs, ro, hr, sr | `one`, `few`, `other` |
   | sl | `one`, `two`, `few`, `other` (Dual!) |
+  | ar | `zero`, `one`, `two`, `few`, `many`, `other` |
+  | uk | `one`, `few`, `many`, `other` |
+  | ru | `one`, `few`, `many`, `other` |
 
   Die Kategorien wurden empirisch mit `Intl.PluralRules` verifiziert (nicht aus der
   CLDR-Doku abgeschrieben) — hr und sr haben z. B. **kein** `many`, sl hat einen
@@ -75,9 +78,35 @@ Für Kyrillisch (ru, uk, **bg**) und CJK (zh, ja, ko) gilt: zuerst
 Zeichenabdeckung/Font-Entscheidung klären, bevor die Datei angelegt wird.
 CJK niemals einbinden (megabyte-schwer), sondern auf System-Fonts setzen.
 
+**Arabisch (ar)** nutzt vorerst denselben Fallback-Weg: Fredoka ist Latin-only,
+arabische Zeichen fallen über das `unicode-range`-Fallback des Browsers
+automatisch auf System-Fonts zurück. Eine gebündelte arabische Subset-Schrift
+(z. B. Noto Sans Arabic / Cairo) ist ein offener Folgeschritt — Entscheidung
+zusammen mit der RTL-Layout-QA. Zahlen: `Intl.NumberFormat('ar')` rendert im
+geprüften ICU mit westlichen Ziffern (latn) — Math-Aufgaben bleiben daher
+im 1er/2er/…-Format. Ein `numberingSystem`-Override ist aktuell nicht nötig.
+
+**Ukrainisch (uk) und Russisch (ru, beide angelegt 2026-12-16)** nutzen vorerst
+denselben Fallback-Weg: kyrillische Zeichen fallen automatisch auf System-Fonts
+zurück. Eine gebündelte kyrillische Subset-Schrift (gemeinsam für uk, ru, bg)
+ist ein offener Folgeschritt. Zahlen: `Intl.NumberFormat` für uk/ru gruppiert
+mit Leerzeichen (`1 234 567`) — korrekte Konvention, keine Override nötig.
+
 ## Hinweis Layout-Länge
 
 **tr** und **hu** sind im Vergleich zum Deutschen deutlich länger
 (agglutinierende Sprachen). Bei Layout-Tests (Buttons, Tabellen, Highscore-Zeilen)
 sollten diese Locale zuerst geprüft werden — sie sind der Worst Case für
 Text-Überlauf.
+
+## Hinweis RTL (ar)
+
+**ar** ist die erste RTL-Sprache: `applyLanguage` (src/i18n.js) setzt
+`dir="rtl"` auf `<html>`, damit Text, Flex- und Grid-Layout sich spiegeln.
+Offen vor produktivem Einsatz von ar:
+
+- Layout-QA der absolut positionierten Elemente (`left:`/`right:`-Deklarationen
+  in `style.css` spiegeln nicht automatisch)
+- Entscheidung, welche Icons/Glyphen gespiegelt werden (Pfeile, Bewegung)
+- muttersprachliche Prüfung der Übersetzung (siehe Schritt 5 oben) — ar war
+  beim Anlegen (2026-12-16) **nicht** muttersprachlich geprüft
